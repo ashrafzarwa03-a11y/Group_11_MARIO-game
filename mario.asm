@@ -3,25 +3,24 @@
 
         jmp     main
 
-; Module 1 : named constants
+; named constants
 SCREEN_W        equ 320
 SCREEN_H        equ 200
 TILE            equ 16
-MAP_W           equ 60  ; level width in tiles
-MAP_H           equ 12  ; level height in tiles
-MAP_SIZE        equ MAP_W*MAP_H  ; 720 bytes per map copy
-WORLD_W         equ MAP_W*TILE  ; 960 pixels
-CAM_MAX         equ WORLD_W-SCREEN_W  ; 640 = last camera position
-CAM_FOLLOW      equ 160  ; screen x where the camera starts to follow
-MARIO_MAX_X     equ WORLD_W-TILE  ; 944 = right end of the level
-FB_PARAS        equ 0FA0h  ; 64000 bytes / 16 = frame buffer paragraphs
-MAP_BOTTOM      equ MAP_H*TILE  ; 192 = pixel row where the map ends (pit)
+MAP_W           equ 60
+MAP_H           equ 12
+MAP_SIZE        equ MAP_W*MAP_H
+WORLD_W         equ MAP_W*TILE
+CAM_MAX         equ WORLD_W-SCREEN_W
+CAM_FOLLOW      equ 160
+MARIO_MAX_X     equ WORLD_W-TILE
+FB_PARAS        equ 0FA0h
+MAP_BOTTOM      equ MAP_H*TILE
 START_X         equ 32
 START_FEET_Y    equ 160
-POLE_COL        equ 57  ; map column of the flag pole
+POLE_COL        equ 57
 CLOUD_COUNT     equ 9
 
-; palette indices (own palette see SetPalette)
 C_BLACK         equ 0
 C_SKY           equ 1
 C_RED           equ 2
@@ -37,9 +36,8 @@ C_BLUE          equ 11
 C_GOOMBA        equ 12
 C_TAN           equ 13
 C_YELLOW        equ 14
-C_OUTLINE       equ 15  ; solid black used inside sprites
+C_OUTLINE       equ 15
 
-; scan codes (Appendix A.3) and debug keys
 SC_ESC          equ 01h
 SC_P            equ 19h
 SC_ENTER        equ 1Ch
@@ -49,12 +47,11 @@ SC_UP           equ 48h
 SC_LEFT         equ 4Bh
 SC_RIGHT        equ 4Dh
 SC_DOWN         equ 50h
-SC_F1           equ 3Bh  ; debug: time = 5 seconds
-SC_F2           equ 3Ch  ; debug: coins = 99
-SC_F3           equ 3Dh  ; debug: become Super Mario
-SC_F4           equ 3Eh  ; debug: warp next to the stairs
+SC_F1           equ 3Bh
+SC_F2           equ 3Ch
+SC_F3           equ 3Dh
+SC_F4           equ 3Eh
 
-; game states (Section 5.12)
 ST_TITLE        equ 0
 ST_PLAYING      equ 1
 ST_PAUSED       equ 2
@@ -65,7 +62,6 @@ ST_LEVELDONE    equ 6
 ST_GAMEOVER     equ 7
 ST_EXIT         equ 8
 
-; tile codes (Appendix A.2)
 T_SKY           equ 0
 T_GROUND        equ 1
 T_BRICK         equ 2
@@ -80,104 +76,95 @@ T_STAIR         equ 10
 T_COIN          equ 11
 T_POLE          equ 12
 
-; physics constants 8.8 fixed point (Appendix A.5)
 WALK_ACC        equ 0020h
-BRAKE_ACC       equ 0040h  ; braking against the movement is faster
+BRAKE_ACC       equ 0040h
 FRICTION        equ 0010h
 WALK_MAX        equ 0180h
 RUN_MAX         equ 0280h
 GRAVITY         equ 0040h
-JUMP_V          equ 0FA80h  ; 5.5
-JUMP_CUT        equ 0FE00h  ; 2.0
+JUMP_V          equ 0FA80h
+JUMP_CUT        equ 0FE00h
 MAX_FALL        equ 0400h
-STOMP_BOUNCE    equ 0FD00h  ; 3.0
-STOMP_BOUNCE_HI equ 0FB00h  ; 5.0 when Space is held
-DEATH_HOP       equ 0FB20h  ; about minus 4.9 and rises about 48 pixels
+STOMP_BOUNCE    equ 0FD00h
+STOMP_BOUNCE_HI equ 0FB00h
+DEATH_HOP       equ 0FB20h
 GOOMBA_EDGE_TURN equ 1
 GOOMBA_SPEED    equ 0080h
 KOOPA_SPEED     equ 00C0h
 SHELL_SPEED     equ 0300h
 MUSH_SPEED      equ 0100h
 
-; game limits (Appendix A.4)
 START_LIVES     equ 3
 MAX_LIVES       equ 99
 LEVEL_TIME      equ 300
 TICKS_PER_SEC   equ 30
-INVULN_FRAMES   equ 60  ; 2 seconds
-FLAT_FRAMES     equ 30  ; flat Goomba stays 1 second
-KICK_GRACE      equ 8  ; shell ignores Mario for 8 frames
+INVULN_FRAMES   equ 60
+FLAT_FRAMES     equ 30
+KICK_GRACE      equ 8
 DYING_MIN       equ 30
 LIFELOST_FRAMES equ 60
-MAX_SCORE_HI    equ 000Fh  ; 999999 = 000F423Fh
+MAX_SCORE_HI    equ 000Fh
 MAX_SCORE_LO    equ 423Fh
-TIMER_DIV       equ 39773  ; 1193182 / 39773 = 30 Hz
+TIMER_DIV       equ 39773
 
-; sprite flags
 SPR_MIRROR      equ 1
 SPR_BLINK       equ 2
 
-; entity records (enemies shells mushrooms): 12 bytes each
-E_TYPE          equ 0  ; 0 free 1 Goomba 2 Koopa 3 mushroom
-E_STATE         equ 1  ; see ES_* below
-E_X             equ 2  ; word whole pixels (world)
-E_Y             equ 4  ; word top edge in pixels
-E_XF            equ 6  ; byte fraction of x
-E_YF            equ 7  ; byte fraction of y
-E_DIR           equ 8  ; byte 1 = right 0FFh = left
-E_TIMER         equ 9  ; byte flat / kick grace frames
-E_VY            equ 10  ; word 8.8 vertical speed
+E_TYPE          equ 0
+E_STATE         equ 1
+E_X             equ 2
+E_Y             equ 4
+E_XF            equ 6
+E_YF            equ 7
+E_DIR           equ 8
+E_TIMER         equ 9
+E_VY            equ 10
 E_SIZE          equ 12
-E_MAX           equ 10  ; 6 enemies + room for mushrooms
+E_MAX           equ 10
 
 ET_NONE         equ 0
 ET_GOOMBA       equ 1
 ET_KOOPA        equ 2
 ET_MUSH         equ 3
 
-ES_WAIT         equ 0  ; stands still until close to the screen
+ES_WAIT         equ 0
 ES_WALK         equ 1
-ES_FLAT         equ 2  ; flattened Goomba
-ES_SHELL        equ 3  ; stationary shell
-ES_SLIDE        equ 4  ; sliding shell
+ES_FLAT         equ 2
+ES_SHELL        equ 3
+ES_SLIDE        equ 4
 
-FX_MAX          equ 4  ; coin pop effects: 6 bytes each
+FX_MAX          equ 4
 FX_SIZE         equ 6
 
-; Note: a conditional jump can only reach 127 bytes so a far target is
-; reached with the opposite jump over a normal jmp (jne skip / jmp far / skip:)
-
-; PROGRAM ENTRY
 main:
         cld
-; Module 5: release spare memory then allocate the frame buffer
-        mov     bx, 1000h  ; keep exactly 64 KB for the program
-        mov     ah, 4Ah  ; DOS: resize memory block (ES = PSP)
+        mov     bx, 1000h
+        mov     ah, 4Ah
         int     21h
         jnc     skip1
         jmp     no_memory
 skip1:
-        mov     bx, FB_PARAS  ; 64000 bytes in paragraphs
-        mov     ah, 48h  ; DOS: allocate memory block
+        mov     bx, FB_PARAS
+        mov     ah, 48h
         int     21h
         jnc     skip2
         jmp     no_memory
 skip2:
-        mov     [fb_seg], ax  ; segment of the off screen frame buffer
+        mov     [fb_seg], ax
 
-        call    BuildMap  ; ASCII level to tile codes (original copy)
-        call    BuildSprites  ; ASCII sprites to palette indices
-        mov     ax, 0013h  ; Module 2: VGA mode 13h (320x200x256)
+        call    BuildMap
+        call    BuildSprites
+        mov     ax, 0013h
         int     10h
         call    SetPalette
-        call    InstallHandlers  ; keyboard + timer interrupts
+        call    InstallHandlers
 
         mov     byte [menu_sel], 0
         mov     ax, ST_TITLE
         push    ax
         call    SetState
 
-main_frame_loop:  ; one iteration = one timer tick
+main_frame_loop:
         call    WaitTick
         cmp     byte [state], ST_TITLE
         je      run_0
@@ -232,70 +219,214 @@ no_memory:
         int     21h
         mov     ax, 4C01h
         int     21h
-; DATA (variables grouped by purpose then tables strings and artwork)
 
+; load our 16 game colours
+SetPalette:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     dx, 3C8h
+        xor     al, al
+        out     dx, al
+        inc     dx
+        mov     si, palette_data
+        mov     cx, 24*3
+SetPalette_outp:
+        lodsb
+        out     dx, al
+        loop    SetPalette_outp
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
 
-; system: timer vectors frame buffer
-tick            dw      0  ; incremented by TimerISR (30 per second)
+; write one pixel into the frame buffer
+PutPixel:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    es
+        mov     ax, [bp + 8]
+        cmp     ax, SCREEN_W
+        jae     PutPixel_out
+        mov     bx, [bp + 6]
+        cmp     bx, SCREEN_H
+        jae     PutPixel_out
+        mov     di, bx
+        push    cx
+        mov     cl, 8
+        shl     di, cl
+        pop     cx
+        push    cx
+        mov     cl, 6
+        shl     bx, cl
+        pop     cx
+        add     di, bx
+        add     di, ax
+        mov     es, [fb_seg]
+        mov     al, [bp + 4]
+        mov     [es:di], al
+PutPixel_out:
+        pop     es
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     6
+
+; fill a rectangle in the frame buffer
+FillRect:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    es
+        mov     ax, [bp + 12]
+        mov     bx, [bp + 10]
+        mov     cx, [bp + 8]
+        mov     dx, [bp + 6]
+        cmp     ax, 0
+        jge     FillRect_xl_ok
+        add     cx, ax
+        xor     ax, ax
+FillRect_xl_ok:
+        mov     si, ax
+        add     si, cx
+        cmp     si, SCREEN_W
+        jle     FillRect_xr_ok
+        mov     cx, SCREEN_W
+        sub     cx, ax
+FillRect_xr_ok:
+        cmp     cx, 0
+        jle     FillRect_out
+        cmp     bx, 0
+        jge     FillRect_yt_ok
+        add     dx, bx
+        xor     bx, bx
+FillRect_yt_ok:
+        mov     si, bx
+        add     si, dx
+        cmp     si, SCREEN_H
+        jle     FillRect_yb_ok
+        mov     dx, SCREEN_H
+        sub     dx, bx
+FillRect_yb_ok:
+        cmp     dx, 0
+        jle     FillRect_out
+        mov     di, bx
+        push    cx
+        mov     cl, 8
+        shl     di, cl
+        pop     cx
+        push    cx
+        mov     cl, 6
+        shl     bx, cl
+        pop     cx
+        add     di, bx
+        add     di, ax
+        mov     es, [fb_seg]
+        mov     al, [bp + 4]
+FillRect_row:
+        push    cx
+        push    di
+        rep     stosb
+        pop     di
+        pop     cx
+        add     di, SCREEN_W
+        dec     dx
+        jnz     FillRect_row
+FillRect_out:
+        pop     es
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     10
+
+tick            dw      0
 last_tick       dw      0
-bios_acc        dw      0  ; decides when the BIOS timer handler is chained
-frame_ticks     dw      1  ; ticks since the previous frame
-frame_no        dw      0  ; frame counter (animation blinking)
+bios_acc        dw      0
+frame_ticks     dw      1
+frame_no        dw      0
 old_int08       dd      0
 old_int09       dd      0
 handlers_on     db      0
-fb_seg          dw      0  ; segment of the 64000 byte frame buffer
+fb_seg          dw      0
 
-; keyboard (Module 7)
-key_state       times 128 db 0  ; 1 while the key is held
-key_edge        times 128 db 0  ; 1 once per fresh key press
+key_state       times 128 db 0
+key_edge        times 128 db 0
 
-; game
 state           db      ST_TITLE
 state_timer     dw      0
-menu_sel        db      0  ; 0 = START GAME 1 = EXIT
+menu_sel        db      0
 win_phase       db      0
 mario_hidden    db      0
 arg_temp        dw      0
 zero_word       dw      0
-score_lo        dw      0  ; 32 bit score (two words)
+score_lo        dw      0
 score_hi        dw      0
 coins           dw      0
 lives           dw      START_LIVES
 time_left       dw      LEVEL_TIME
-clock_acc       dw      0  ; ticks collected towards the next second
-camera          dw      0  ; world x of the left edge of the screen
-flag_y          dw      40  ; y of the flag on the pole
+clock_acc       dw      0
+camera          dw      0
+flag_y          dw      40
 level_bonus     dw      0
 
-; hero (Mario): positions are 16.8 fixed point (word + fraction byte)
-; speeds are 8.8 fixed point
-mx              dw      0  ; world x of the sprite's left edge
+mx              dw      0
 mxf             db      0
-my              dw      0  ; world y of the FEET (bottom edge)
+my              dw      0
 myf             db      0
 vx              dw      0
 vy              dw      0
 on_ground       db      0
-face            db      0  ; 0 = right 1 = left
-form            db      0  ; 0 = Small 1 = Super
-hp              db      1  ; health 1 or 2
-hero_h          dw      16  ; hitbox height: 16 or 32
-invuln          dw      0  ; frames of invulnerability left
+face            db      0
+form            db      0
+hp              db      1
+hero_h          dw      16
+invuln          dw      0
 stomp_chain     db      0
 anim            db      0
 jump_ready      db      1
 prev_feet       dw      0
-mr_x            dw      0  ; Mario's hitbox for entity tests
+mr_x            dw      0
 mr_y            dw      0
-dm_col0         dw      0  ; DrawMap scratch
+dm_col0         dw      0
 dm_xoff         dw      0
 
-; tables
 enemy_tbl       times E_MAX*E_SIZE db 0
 fx_tbl          times FX_MAX*FX_SIZE db 0
-level_orig      times MAP_SIZE db 0  ; never changed
-level_work      times MAP_SIZE db 0  ; changes while playing
+level_orig      times MAP_SIZE db 0
+level_work      times MAP_SIZE db 0
 
-; strings (zero terminated; font has 0 to 9 A Z minus : ! ?)
+palette_data    db      0,0,0,     23,37,63,  53,8,2,    63,46,28
+                db      28,14,2,   50,28,8,   63,50,6,   4,46,8
+                db      2,24,4,    63,63,63,  38,38,38,  6,14,56
+                db      46,26,10,  58,40,18,  63,60,10,  0,0,0
+                db      36,12,48,  52,30,60,  63,38,4,   63,34,44
+                db      6,44,48,   0,0,0,     0,0,0,     0,0,0
+
 msg_nomem       db      "Not enough memory.", 13, 10, "$"
