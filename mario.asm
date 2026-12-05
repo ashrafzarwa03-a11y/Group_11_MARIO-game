@@ -366,6 +366,78 @@ FillRect_out:
         pop     bp
         ret     10
 
+; fill the whole frame buffer
+ClearFrame:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    es
+        mov     es, [fb_seg]
+        xor     di, di
+        mov     al, [bp + 4]
+        mov     ah, al
+        mov     cx, SCREEN_W*SCREEN_H/2
+        rep     stosw
+        pop     es
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     2
+
+; copy the finished frame buffer to video
+PresentFrame:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        push    ds
+        push    es
+        mov     dx, 3DAh
+        mov     cx, 0FFFFh
+PresentFrame_wait_end:
+        in      al, dx
+        test    al, 8
+        jz      retrace_exit_1
+        loop    PresentFrame_wait_end
+retrace_exit_1:
+        mov     cx, 0FFFFh
+PresentFrame_wait_start:
+        in      al, dx
+        test    al, 8
+        jnz     retrace_exit_2
+        loop    PresentFrame_wait_start
+retrace_exit_2:
+        mov     ax, [fb_seg]
+        mov     ds, ax
+        xor     si, si
+        mov     ax, 0A000h
+        mov     es, ax
+        xor     di, di
+        mov     cx, SCREEN_W*SCREEN_H/2
+        rep     movsw
+        pop     es
+        pop     ds
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
 tick            dw      0
 last_tick       dw      0
 bios_acc        dw      0
