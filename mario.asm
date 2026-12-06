@@ -3,25 +3,24 @@
 
         jmp     main
 
-; Module 1 : named constants
+; named constants
 SCREEN_W        equ 320
 SCREEN_H        equ 200
 TILE            equ 16
-MAP_W           equ 60  ; level width in tiles
-MAP_H           equ 12  ; level height in tiles
-MAP_SIZE        equ MAP_W*MAP_H  ; 720 bytes per map copy
-WORLD_W         equ MAP_W*TILE  ; 960 pixels
-CAM_MAX         equ WORLD_W-SCREEN_W  ; 640 = last camera position
-CAM_FOLLOW      equ 160  ; screen x where the camera starts to follow
-MARIO_MAX_X     equ WORLD_W-TILE  ; 944 = right end of the level
-FB_PARAS        equ 0FA0h  ; 64000 bytes / 16 = frame buffer paragraphs
-MAP_BOTTOM      equ MAP_H*TILE  ; 192 = pixel row where the map ends (pit)
+MAP_W           equ 60
+MAP_H           equ 12
+MAP_SIZE        equ MAP_W*MAP_H
+WORLD_W         equ MAP_W*TILE
+CAM_MAX         equ WORLD_W-SCREEN_W
+CAM_FOLLOW      equ 160
+MARIO_MAX_X     equ WORLD_W-TILE
+FB_PARAS        equ 0FA0h
+MAP_BOTTOM      equ MAP_H*TILE
 START_X         equ 32
 START_FEET_Y    equ 160
-POLE_COL        equ 57  ; map column of the flag pole
+POLE_COL        equ 57
 CLOUD_COUNT     equ 9
 
-; palette indices (own palette see SetPalette)
 C_BLACK         equ 0
 C_SKY           equ 1
 C_RED           equ 2
@@ -37,9 +36,8 @@ C_BLUE          equ 11
 C_GOOMBA        equ 12
 C_TAN           equ 13
 C_YELLOW        equ 14
-C_OUTLINE       equ 15  ; solid black used inside sprites
+C_OUTLINE       equ 15
 
-; scan codes (Appendix A.3) and debug keys
 SC_ESC          equ 01h
 SC_P            equ 19h
 SC_ENTER        equ 1Ch
@@ -49,12 +47,11 @@ SC_UP           equ 48h
 SC_LEFT         equ 4Bh
 SC_RIGHT        equ 4Dh
 SC_DOWN         equ 50h
-SC_F1           equ 3Bh  ; debug: time = 5 seconds
-SC_F2           equ 3Ch  ; debug: coins = 99
-SC_F3           equ 3Dh  ; debug: become Super Mario
-SC_F4           equ 3Eh  ; debug: warp next to the stairs
+SC_F1           equ 3Bh
+SC_F2           equ 3Ch
+SC_F3           equ 3Dh
+SC_F4           equ 3Eh
 
-; game states (Section 5.12)
 ST_TITLE        equ 0
 ST_PLAYING      equ 1
 ST_PAUSED       equ 2
@@ -65,7 +62,6 @@ ST_LEVELDONE    equ 6
 ST_GAMEOVER     equ 7
 ST_EXIT         equ 8
 
-; tile codes (Appendix A.2)
 T_SKY           equ 0
 T_GROUND        equ 1
 T_BRICK         equ 2
@@ -80,104 +76,95 @@ T_STAIR         equ 10
 T_COIN          equ 11
 T_POLE          equ 12
 
-; physics constants 8.8 fixed point (Appendix A.5)
 WALK_ACC        equ 0020h
-BRAKE_ACC       equ 0040h  ; braking against the movement is faster
+BRAKE_ACC       equ 0040h
 FRICTION        equ 0010h
 WALK_MAX        equ 0180h
 RUN_MAX         equ 0280h
 GRAVITY         equ 0040h
-JUMP_V          equ 0FA80h  ; 5.5
-JUMP_CUT        equ 0FE00h  ; 2.0
+JUMP_V          equ 0FA80h
+JUMP_CUT        equ 0FE00h
 MAX_FALL        equ 0400h
-STOMP_BOUNCE    equ 0FD00h  ; 3.0
-STOMP_BOUNCE_HI equ 0FB00h  ; 5.0 when Space is held
-DEATH_HOP       equ 0FB20h  ; about minus 4.9 and rises about 48 pixels
+STOMP_BOUNCE    equ 0FD00h
+STOMP_BOUNCE_HI equ 0FB00h
+DEATH_HOP       equ 0FB20h
 GOOMBA_EDGE_TURN equ 1
 GOOMBA_SPEED    equ 0080h
 KOOPA_SPEED     equ 00C0h
 SHELL_SPEED     equ 0300h
 MUSH_SPEED      equ 0100h
 
-; game limits (Appendix A.4)
 START_LIVES     equ 3
 MAX_LIVES       equ 99
 LEVEL_TIME      equ 300
 TICKS_PER_SEC   equ 30
-INVULN_FRAMES   equ 60  ; 2 seconds
-FLAT_FRAMES     equ 30  ; flat Goomba stays 1 second
-KICK_GRACE      equ 8  ; shell ignores Mario for 8 frames
+INVULN_FRAMES   equ 60
+FLAT_FRAMES     equ 30
+KICK_GRACE      equ 8
 DYING_MIN       equ 30
 LIFELOST_FRAMES equ 60
-MAX_SCORE_HI    equ 000Fh  ; 999999 = 000F423Fh
+MAX_SCORE_HI    equ 000Fh
 MAX_SCORE_LO    equ 423Fh
-TIMER_DIV       equ 39773  ; 1193182 / 39773 = 30 Hz
+TIMER_DIV       equ 39773
 
-; sprite flags
 SPR_MIRROR      equ 1
 SPR_BLINK       equ 2
 
-; entity records (enemies shells mushrooms): 12 bytes each
-E_TYPE          equ 0  ; 0 free 1 Goomba 2 Koopa 3 mushroom
-E_STATE         equ 1  ; see ES_* below
-E_X             equ 2  ; word whole pixels (world)
-E_Y             equ 4  ; word top edge in pixels
-E_XF            equ 6  ; byte fraction of x
-E_YF            equ 7  ; byte fraction of y
-E_DIR           equ 8  ; byte 1 = right 0FFh = left
-E_TIMER         equ 9  ; byte flat / kick grace frames
-E_VY            equ 10  ; word 8.8 vertical speed
+E_TYPE          equ 0
+E_STATE         equ 1
+E_X             equ 2
+E_Y             equ 4
+E_XF            equ 6
+E_YF            equ 7
+E_DIR           equ 8
+E_TIMER         equ 9
+E_VY            equ 10
 E_SIZE          equ 12
-E_MAX           equ 10  ; 6 enemies + room for mushrooms
+E_MAX           equ 10
 
 ET_NONE         equ 0
 ET_GOOMBA       equ 1
 ET_KOOPA        equ 2
 ET_MUSH         equ 3
 
-ES_WAIT         equ 0  ; stands still until close to the screen
+ES_WAIT         equ 0
 ES_WALK         equ 1
-ES_FLAT         equ 2  ; flattened Goomba
-ES_SHELL        equ 3  ; stationary shell
-ES_SLIDE        equ 4  ; sliding shell
+ES_FLAT         equ 2
+ES_SHELL        equ 3
+ES_SLIDE        equ 4
 
-FX_MAX          equ 4  ; coin pop effects: 6 bytes each
+FX_MAX          equ 4
 FX_SIZE         equ 6
 
-; Note: a conditional jump can only reach 127 bytes so a far target is
-; reached with the opposite jump over a normal jmp (jne skip / jmp far / skip:)
-
-; PROGRAM ENTRY
 main:
         cld
-; Module 5: release spare memory then allocate the frame buffer
-        mov     bx, 1000h  ; keep exactly 64 KB for the program
-        mov     ah, 4Ah  ; DOS: resize memory block (ES = PSP)
+        mov     bx, 1000h
+        mov     ah, 4Ah
         int     21h
         jnc     skip1
         jmp     no_memory
 skip1:
-        mov     bx, FB_PARAS  ; 64000 bytes in paragraphs
-        mov     ah, 48h  ; DOS: allocate memory block
+        mov     bx, FB_PARAS
+        mov     ah, 48h
         int     21h
         jnc     skip2
         jmp     no_memory
 skip2:
-        mov     [fb_seg], ax  ; segment of the off screen frame buffer
+        mov     [fb_seg], ax
 
-        call    BuildMap  ; ASCII level to tile codes (original copy)
-        call    BuildSprites  ; ASCII sprites to palette indices
-        mov     ax, 0013h  ; Module 2: VGA mode 13h (320x200x256)
+        call    BuildMap
+        call    BuildSprites
+        mov     ax, 0013h
         int     10h
         call    SetPalette
-        call    InstallHandlers  ; keyboard + timer interrupts
+        call    InstallHandlers
 
         mov     byte [menu_sel], 0
         mov     ax, ST_TITLE
         push    ax
         call    SetState
 
-main_frame_loop:  ; one iteration = one timer tick
+main_frame_loop:
         call    WaitTick
         cmp     byte [state], ST_TITLE
         je      run_0
@@ -233,25 +220,21 @@ no_memory:
         mov     ax, 4C01h
         int     21h
 
-; Module 7 : keyboard interrupt (INT 09h)
-; Keeps key_state[scan] = 1 while a key is held and key_edge[scan] = 1
-; once per new key press (auto repeat is ignored). Arrow keys send an
-; E0h byte first; it is skipped and the code after it is used.
 KbdISR:
         push    ax
         push    bx
         push    ds
         mov     ax, cs
         mov     ds, ax
-        in      al, 60h  ; scan code from the keyboard controller
-        cmp     al, 0E0h  ; extended key prefix: ignore the prefix
+        in      al, 60h
+        cmp     al, 0E0h
         je      KbdISR_done
-        cmp     al, 0E1h  ; Pause key prefix: ignore as well
+        cmp     al, 0E1h
         je      KbdISR_done
         mov     bl, al
-        and     bl, 7Fh  ; bits 0 to 6 = key number
+        and     bl, 7Fh
         xor     bh, bh
-        test    al, 80h  ; bit 7 set = key released
+        test    al, 80h
         jnz     KbdISR_release
         cmp     byte [key_state + bx], 0
         jne     KbdISR_done
@@ -261,17 +244,13 @@ KbdISR:
 KbdISR_release:
         mov     byte [key_state + bx], 0
 KbdISR_done:
-        mov     al, 20h  ; end of interrupt to the PIC
+        mov     al, 20h
         out     20h, al
         pop     ds
         pop     bx
         pop     ax
         iret
 
-; Module 8 : timer interrupt (INT 08h) at 30 Hz.
-; Counts ticks for the game loop. The original BIOS handler is called
-; only on 18.2 times per second (16 bit accumulator overflow) so that
-; the DOS clock keeps correct time.
 TimerISR:
         inc     word [cs:tick]
         push    ax
@@ -279,18 +258,15 @@ TimerISR:
         add     ax, TIMER_DIV
         mov     [cs:bios_acc], ax
         jc      TimerISR_chain
-        mov     al, 20h  ; otherwise acknowledge the PIC ourselves
+        mov     al, 20h
         out     20h, al
         pop     ax
         iret
 TimerISR_chain:
         pop     ax
-        jmp     far [cs:old_int08]  ; BIOS handler does EOI and IRET
+        jmp     far [cs:old_int08]
 
-; InstallHandlers
-; Purpose : save old vectors hook INT 08h and INT 09h set timer to 30 Hz
-; Inputs : none Outputs : handlers_on = 1
-; Changes : none (all registers preserved)
+; save old vectors hook int 08h
 InstallHandlers:
         push    ax
         push    bx
@@ -300,7 +276,7 @@ InstallHandlers:
         push    di
         push    bp
         push    es
-        mov     ax, 3508h  ; DOS: get vector 08h to ES:BX
+        mov     ax, 3508h
         int     21h
         mov     [old_int08], bx
         mov     [old_int08 + 2], es
@@ -312,13 +288,13 @@ InstallHandlers:
         mov     word [last_tick], 0
         mov     word [bios_acc], 0
         cli
-        mov     dx, TimerISR  ; DOS: set vector (DS:DX = handler)
+        mov     dx, TimerISR
         mov     ax, 2508h
         int     21h
         mov     dx, KbdISR
         mov     ax, 2509h
         int     21h
-        mov     al, 36h  ; PIT channel 0 mode 3 lobyte/hibyte
+        mov     al, 36h
         out     43h, al
         mov     ax, TIMER_DIV
         out     40h, al
@@ -336,11 +312,7 @@ InstallHandlers:
         pop     ax
         ret
 
-; WaitTick
-; Purpose : wait until the timer interrupt has counted a new tick so
-; the game speed is the same on every computer
-; Outputs : frame_ticks = ticks since the previous frame (1..4)
-; Changes : none
+; wait until the timer interrupt has counted
 WaitTick:
         push    ax
         push    bx
@@ -348,11 +320,11 @@ WaitTick_wait:
         mov     ax, [tick]
         cmp     ax, [last_tick]
         je      WaitTick_wait
-        mov     bx, ax  ; (BX saved below)
+        mov     bx, ax
         sub     ax, [last_tick]
         cmp     ax, 4
         jbe     WaitTick_ok
-        mov     ax, 4  ; after a long stall do not jump ahead
+        mov     ax, 4
 WaitTick_ok:
         mov     [frame_ticks], ax
         mov     [last_tick], bx
@@ -361,9 +333,7 @@ WaitTick_ok:
         pop     ax
         ret
 
-; ConsumeKey(scancode) to AX
-; Purpose : was the key newly pressed since the last call? Clears the flag.
-; Outputs : AX = 1 if pressed else 0 Changes : AX only
+; was the key newly pressed since
 ConsumeKey:
         push    bp
         mov     bp, sp
@@ -375,8 +345,8 @@ ConsumeKey:
         push    di
         mov     bx, [bp + 4]
         xor     ax, ax
-        xchg    al, [key_edge + bx]  ; read the flag and clear it
-        mov     [bp - 2], ax  ; result goes into the saved AX
+        xchg    al, [key_edge + bx]
+        mov     [bp - 2], ax
         pop     di
         pop     si
         pop     dx
@@ -385,12 +355,8 @@ ConsumeKey:
         pop     ax
         pop     bp
         ret     2
-; Module 2 : VGA mode 13h palette PutPixel FillRect
-; Module 5 : off screen frame buffer (clear with STOSW copy with MOVSW)
 
-; SetPalette
-; Purpose : load our 16 game colours into the VGA DAC (ports 3C8h/3C9h)
-; Inputs/Outputs : none Changes : none
+; load our 16 game colours
 SetPalette:
         push    ax
         push    bx
@@ -400,9 +366,9 @@ SetPalette:
         push    di
         push    bp
         mov     dx, 3C8h
-        xor     al, al  ; start at colour 0
+        xor     al, al
         out     dx, al
-        inc     dx  ; port 3C9h: R G B (6 bits each)
+        inc     dx
         mov     si, palette_data
         mov     cx, 24*3
 SetPalette_outp:
@@ -418,10 +384,7 @@ SetPalette_outp:
         pop     ax
         ret
 
-; PutPixel(x y colour)
-; Purpose : write one pixel into the frame buffer (clipped to the screen)
-; Inputs : [bp+8]=x [bp+6]=y [bp+4]=colour Changes : none
-; Offset : y*320 + x = (y<<8) + (y<<6) + x
+; write one pixel into the frame buffer
 PutPixel:
         push    bp
         mov     bp, sp
@@ -433,7 +396,7 @@ PutPixel:
         push    di
         push    es
         mov     ax, [bp + 8]
-        cmp     ax, SCREEN_W  ; unsigned test also rejects negatives
+        cmp     ax, SCREEN_W
         jae     PutPixel_out
         mov     bx, [bp + 6]
         cmp     bx, SCREEN_H
@@ -442,13 +405,13 @@ PutPixel:
         push    cx
         mov     cl, 8
         shl     di, cl
-        pop     cx  ; y * 256
+        pop     cx
         push    cx
         mov     cl, 6
         shl     bx, cl
-        pop     cx  ; y * 64
-        add     di, bx  ; y * 320
-        add     di, ax  ; + x
+        pop     cx
+        add     di, bx
+        add     di, ax
         mov     es, [fb_seg]
         mov     al, [bp + 4]
         mov     [es:di], al
@@ -463,10 +426,7 @@ PutPixel_out:
         pop     bp
         ret     6
 
-; FillRect(x y w h colour)
-; Purpose : fill a rectangle in the frame buffer clipped on all 4 sides
-; Inputs : [bp+12]=x [bp+10]=y [bp+8]=w [bp+6]=h [bp+4]=colour
-; Changes : none
+; fill a rectangle in the frame buffer
 FillRect:
         push    bp
         mov     bp, sp
@@ -481,12 +441,12 @@ FillRect:
         mov     bx, [bp + 10]
         mov     cx, [bp + 8]
         mov     dx, [bp + 6]
-        cmp     ax, 0  ; clip left edge
+        cmp     ax, 0
         jge     FillRect_xl_ok
-        add     cx, ax  ; width shrinks by the hidden part
+        add     cx, ax
         xor     ax, ax
 FillRect_xl_ok:
-        mov     si, ax  ; clip right edge
+        mov     si, ax
         add     si, cx
         cmp     si, SCREEN_W
         jle     FillRect_xr_ok
@@ -495,12 +455,12 @@ FillRect_xl_ok:
 FillRect_xr_ok:
         cmp     cx, 0
         jle     FillRect_out
-        cmp     bx, 0  ; clip top edge
+        cmp     bx, 0
         jge     FillRect_yt_ok
         add     dx, bx
         xor     bx, bx
 FillRect_yt_ok:
-        mov     si, bx  ; clip bottom edge
+        mov     si, bx
         add     si, dx
         cmp     si, SCREEN_H
         jle     FillRect_yb_ok
@@ -519,13 +479,13 @@ FillRect_yb_ok:
         shl     bx, cl
         pop     cx
         add     di, bx
-        add     di, ax  ; DI = start offset
+        add     di, ax
         mov     es, [fb_seg]
         mov     al, [bp + 4]
 FillRect_row:
         push    cx
         push    di
-        rep     stosb  ; one row of the rectangle
+        rep     stosb
         pop     di
         pop     cx
         add     di, SCREEN_W
@@ -542,9 +502,7 @@ FillRect_out:
         pop     bp
         ret     10
 
-; ClearFrame(colour)
-; Purpose : fill the whole frame buffer with one colour (REP STOSW)
-; Inputs : [bp+4]=colour Changes : none
+; fill the whole frame buffer
 ClearFrame:
         push    bp
         mov     bp, sp
@@ -558,7 +516,7 @@ ClearFrame:
         mov     es, [fb_seg]
         xor     di, di
         mov     al, [bp + 4]
-        mov     ah, al  ; two pixels per word
+        mov     ah, al
         mov     cx, SCREEN_W*SCREEN_H/2
         rep     stosw
         pop     es
@@ -571,10 +529,7 @@ ClearFrame:
         pop     bp
         ret     2
 
-; PresentFrame
-; Purpose : copy the finished frame buffer to video memory A000h with
-; one REP MOVSW (after the vertical retrace starts: no tearing)
-; Inputs/Outputs : none Changes : none
+; copy the finished frame buffer to video
 PresentFrame:
         push    ax
         push    bx
@@ -585,16 +540,16 @@ PresentFrame:
         push    bp
         push    ds
         push    es
-        mov     dx, 3DAh  ; VGA status port bit 3 = vertical retrace
+        mov     dx, 3DAh
         mov     cx, 0FFFFh
-PresentFrame_wait_end:  ; wait until a running retrace is over
+PresentFrame_wait_end:
         in      al, dx
         test    al, 8
         jz      retrace_exit_1
         loop    PresentFrame_wait_end
 retrace_exit_1:
         mov     cx, 0FFFFh
-PresentFrame_wait_start:  ; wait for the next retrace (limited)
+PresentFrame_wait_start:
         in      al, dx
         test    al, 8
         jnz     retrace_exit_2
@@ -607,7 +562,7 @@ retrace_exit_2:
         mov     es, ax
         xor     di, di
         mov     cx, SCREEN_W*SCREEN_H/2
-        rep     movsw  ; whole screen in one instruction
+        rep     movsw
         pop     es
         pop     ds
         pop     bp
@@ -619,12 +574,7 @@ retrace_exit_2:
         pop     ax
         ret
 
-; Module 4 : sprites
-
-; BuildSprites
-; Purpose : the sprite artwork is typed as ASCII pictures. Convert every
-; character to its palette index once at start up (in place).
-; Inputs/Outputs : none Changes : none
+; the sprite artwork is typed as ascii
 BuildSprites:
         push    ax
         push    bx
@@ -637,17 +587,17 @@ BuildSprites:
         mov     di, sprite_data
         mov     cx, SPRITE_BYTES
 BuildSprites_next:
-        lodsb  ; AL = picture character
+        lodsb
         push    cx
         push    di
-        mov     di, spr_chars  ; search it in the character list
+        mov     di, spr_chars
         mov     cx, SPR_CHARS_LEN
         repne   scasb
         mov     bx, SPR_CHARS_LEN - 1
-        sub     bx, cx  ; BX = index of the character
+        sub     bx, cx
         pop     di
         pop     cx
-        mov     al, [spr_cols + bx]  ; palette colour of that character
+        mov     al, [spr_cols + bx]
         stosb
         loop    BuildSprites_next
         pop     bp
@@ -659,13 +609,7 @@ BuildSprites_next:
         pop     ax
         ret
 
-; DrawSprite(x y address flags)
-; Purpose : draw a 16x16 sprite into the frame buffer. Colour 0 is
-; transparent. Clips at all four screen edges.
-; Inputs : [bp+10]=x (signed) [bp+8]=y (signed) [bp+6]=sprite address
-; [bp+4]=flags: bit0 mirror left/right bit1 blink (every
-; second pixel is skipped = half transparent)
-; Changes : none
+; draw a 16x16 sprite into the frame
 DrawSprite:
         push    bp
         mov     bp, sp
@@ -676,17 +620,17 @@ DrawSprite:
         push    si
         push    di
         push    es
-        sub     sp, 4  ; locals: [bp minus 20] rows left [bp minus 22] row base
+        sub     sp, 4
         mov     es, [fb_seg]
         mov     si, [bp + 6]
         mov     dx, [bp + 8]
         mov     word [bp - 16], 16
 DrawSprite_row:
-        cmp     dx, SCREEN_H  ; unsigned: also catches negative y
+        cmp     dx, SCREEN_H
         jb      skip4
         jmp     DrawSprite_skip_row
 skip4:
-        mov     di, dx  ; row base = y*320
+        mov     di, dx
         push    cx
         mov     cl, 8
         shl     di, cl
@@ -698,7 +642,7 @@ skip4:
         pop     cx
         add     di, bx
         mov     [bp - 18], di
-        mov     cx, 16  ; CX counts 16..1 along the row
+        mov     cx, 16
 DrawSprite_col:
         lodsb
         test    al, al
@@ -706,18 +650,18 @@ DrawSprite_col:
         mov     bx, [bp + 10]
         test    byte [bp + 4], SPR_MIRROR
         jnz     DrawSprite_mirror
-        add     bx, 16  ; normal: px = x + (16 minus CX)
+        add     bx, 16
         sub     bx, cx
         jmp     DrawSprite_have_x
 DrawSprite_mirror:
-        add     bx, cx  ; mirrored: px = x + CX minus 1
+        add     bx, cx
         dec     bx
 DrawSprite_have_x:
         cmp     bx, SCREEN_W
         jae     DrawSprite_next_px
         test    byte [bp + 4], SPR_BLINK
         jz      DrawSprite_plot
-        mov     ah, bl  ; checkerboard: skip when (px+py) is odd
+        mov     ah, bl
         add     ah, dl
         test    ah, 1
         jnz     DrawSprite_next_px
@@ -729,7 +673,7 @@ DrawSprite_next_px:
         loop    DrawSprite_col
         jmp     DrawSprite_row_done
 DrawSprite_skip_row:
-        add     si, 16  ; skip the 16 source bytes of this row
+        add     si, 16
 DrawSprite_row_done:
         inc     dx
         dec     word [bp - 16]
@@ -746,14 +690,234 @@ skip5:
         pop     ax
         pop     bp
         ret     8
-; Module 3 : level map and tile drawing
-; The level is typed as ASCII text (level_src 12 rows x 60 columns) and
-; converted once into tile codes (level_orig). level_work is the copy
-; that changes during play (hit blocks taken coins).
 
-; BuildMap
-; Purpose : convert the ASCII level text to tile codes in level_orig
-; Inputs/Outputs : none Changes : none
+; draw one character every font pixel becomes
+DrawGlyph:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        sub     sp, 4
+        mov     ax, [bp + 8]
+        cmp     al, '0'
+        jb      DrawGlyph_not_digit
+        cmp     al, '9'
+        ja      DrawGlyph_not_digit
+        sub     al, '0'
+        jmp     DrawGlyph_have_index
+DrawGlyph_not_digit:
+        cmp     al, 'A'
+        jb      DrawGlyph_symbols
+        cmp     al, 'Z'
+        ja      DrawGlyph_symbols
+        sub     al, 'A' - 10
+        jmp     DrawGlyph_have_index
+DrawGlyph_symbols:
+        mov     ah, 36
+        cmp     al, '-'
+        je      DrawGlyph_sym_ok
+        mov     ah, 37
+        cmp     al, ':'
+        je      DrawGlyph_sym_ok
+        mov     ah, 38
+        cmp     al, '!'
+        je      DrawGlyph_sym_ok
+        mov     ah, 39
+        cmp     al, '?'
+        je      DrawGlyph_sym_ok
+        jmp     DrawGlyph_out
+DrawGlyph_sym_ok:
+        mov     al, ah
+DrawGlyph_have_index:
+        xor     ah, ah
+        mov     bl, 7
+        mul     bl
+        add     ax, font_data
+        mov     [bp - 16], ax
+        mov     word [bp - 14], 0
+DrawGlyph_glyph_row:
+        mov     si, [bp - 16]
+        mov     bx, [bp - 14]
+        mov     al, [si + bx]
+        push    cx
+        mov     cl, 3
+        shl     al, cl
+        pop     cx
+        xor     si, si
+DrawGlyph_glyph_col:
+        shl     al, 1
+        jnc     DrawGlyph_no_pixel
+        push    ax
+        mov     ax, si
+        mul     word [bp + 4]
+        add     ax, [bp + 12]
+        push    ax
+        mov     ax, [bp - 14]
+        mul     word [bp + 4]
+        add     ax, [bp + 10]
+        push    ax
+        push    word [bp + 4]
+        push    word [bp + 4]
+        push    word [bp + 6]
+        call    FillRect
+        pop     ax
+DrawGlyph_no_pixel:
+        inc     si
+        cmp     si, 5
+        jb      DrawGlyph_glyph_col
+        inc     word [bp - 14]
+        cmp     word [bp - 14], 7
+        jb      DrawGlyph_glyph_row
+DrawGlyph_out:
+        add     sp, 4
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     10
+
+; draw a zero terminated string characters
+DrawText:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        mov     si, [bp + 8]
+        mov     di, [bp + 12]
+DrawText_next:
+        lodsb
+        test    al, al
+        jz      DrawText_out
+        xor     ah, ah
+        push    di
+        push    word [bp + 10]
+        push    ax
+        push    word [bp + 6]
+        push    word [bp + 4]
+        call    DrawGlyph
+        mov     ax, [bp + 4]
+        mov     bx, 6
+        mul     bx
+        add     di, ax
+        jmp     DrawText_next
+DrawText_out:
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     10
+
+; print the 32 bit number hi lo
+DrawNumber:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        mov     cx, [bp + 8]
+        mov     bx, 10
+DrawNumber_divide:
+        mov     ax, [bp + 12]
+        xor     dx, dx
+        div     bx
+        mov     [bp + 12], ax
+        mov     ax, [bp + 10]
+        div     bx
+        mov     [bp + 10], ax
+        push    dx
+        loop    DrawNumber_divide
+        mov     di, [bp + 16]
+        mov     cx, [bp + 8]
+DrawNumber_show:
+        pop     ax
+        add     ax, '0'
+        push    di
+        push    word [bp + 14]
+        push    ax
+        push    word [bp + 6]
+        push    word [bp + 4]
+        call    DrawGlyph
+        mov     ax, [bp + 4]
+        mov     dx, 6
+        mul     dx
+        add     di, ax
+        loop    DrawNumber_show
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     14
+
+; draw one 8x6 heart from a bit
+DrawHeart:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        mov     dx, C_RED
+        cmp     word [bp + 4], 0
+        jne     DrawHeart_colour_ok
+        mov     dx, C_GRAY
+DrawHeart_colour_ok:
+        mov     si, heart_rows
+        xor     bx, bx
+DrawHeart_hrow:
+        mov     al, [si + bx]
+        xor     cx, cx
+DrawHeart_hcol:
+        shl     al, 1
+        jnc     DrawHeart_hskip
+        push    ax
+        mov     ax, [bp + 8]
+        add     ax, cx
+        push    ax
+        mov     ax, [bp + 6]
+        add     ax, bx
+        push    ax
+        push    dx
+        call    PutPixel
+        pop     ax
+DrawHeart_hskip:
+        inc     cx
+        cmp     cx, 8
+        jb      DrawHeart_hcol
+        inc     bx
+        cmp     bx, 6
+        jb      DrawHeart_hrow
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     6
+
+; convert the ascii level text to tile
 BuildMap:
         push    ax
         push    bx
@@ -771,7 +935,7 @@ BuildMap_next:
         push    di
         mov     di, map_chars
         mov     cx, MAP_CHARS_LEN
-        repne   scasb  ; position of the character = tile code
+        repne   scasb
         mov     ax, MAP_CHARS_LEN - 1
         sub     ax, cx
         pop     di
@@ -787,10 +951,7 @@ BuildMap_next:
         pop     ax
         ret
 
-; ResetMap
-; Purpose : restore the working map from the untouched original copy
-; with one block move instruction
-; Inputs/Outputs : none Changes : none
+; restore the working map from the untouched
 ResetMap:
         push    ax
         push    bx
@@ -812,12 +973,7 @@ ResetMap:
         pop     ax
         ret
 
-; GetTile(px py) to AX
-; Purpose : tile code at a world pixel position (all collision uses this)
-; Inputs : [bp+6]=px (signed) [bp+4]=py (signed)
-; Outputs : AX = tile code. Left/right of the level counts as solid
-; ground; above the map or below it (pit) counts as sky.
-; Changes : AX only
+; tile code at a world pixel position
 GetTile:
         push    bp
         mov     bp, sp
@@ -838,14 +994,14 @@ GetTile:
         cmp     bx, MAP_BOTTOM
         jge     GetTile_sky
         mov     cl, 4
-        shr     ax, cl  ; column = px / 16
-        shr     bx, cl  ; row = py / 16
+        shr     ax, cl
+        shr     bx, cl
         mov     dx, MAP_W
         push    ax
         mov     ax, bx
-        mul     dx  ; row * 60
+        mul     dx
         pop     bx
-        add     bx, ax  ; + column
+        add     bx, ax
         xor     ax, ax
         mov     al, [level_work + bx]
         jmp     GetTile_done
@@ -855,7 +1011,7 @@ GetTile_solid_edge:
 GetTile_sky:
         xor     ax, ax
 GetTile_done:
-        mov     [bp - 2], ax  ; return value in the saved AX
+        mov     [bp - 2], ax
         pop     di
         pop     si
         pop     dx
@@ -865,10 +1021,7 @@ GetTile_done:
         pop     bp
         ret     4
 
-; IsSolid(px py) to AX
-; Purpose : 1 if the tile at that world pixel stops Mario (codes 1..10)
-; Inputs : [bp+6]=px [bp+4]=py Outputs : AX = 0 or 1
-; Changes : AX only
+; 1 if the tile at that world
 IsSolid:
         push    bp
         mov     bp, sp
@@ -898,12 +1051,7 @@ IsSolid_store:
         pop     bp
         ret     4
 
-; ColumnSolid(px ytop yend) to AX
-; Purpose : is any tile on the vertical line x = px from ytop up to (not
-; including) yend solid? Samples every 16 pixels plus the
-; last pixel row so no tile in between is missed.
-; Inputs : [bp+8]=px [bp+6]=ytop [bp+4]=yend Outputs : AX = 0/1
-; Changes : AX only
+; is any tile on the vertical line
 ColumnSolid:
         push    bp
         mov     bp, sp
@@ -946,11 +1094,7 @@ ColumnSolid_out:
         pop     bp
         ret     6
 
-; RowSolid(py xleft xright) to AX
-; Purpose : is any tile on the horizontal line y = py from xleft to xright
-; (inclusive) solid? (used for feet and head tests)
-; Inputs : [bp+8]=py [bp+6]=xleft [bp+4]=xright Outputs : AX = 0/1
-; Changes : AX only
+; is any tile on the horizontal line
 RowSolid:
         push    bp
         mov     bp, sp
@@ -984,12 +1128,7 @@ RowSolid_out:
         pop     bp
         ret     6
 
-; MoveFixed(pWhole pFrac delta)
-; Purpose : add a signed 8.8 speed to a position stored as a whole pixel
-; word plus a fraction byte (16.8 fixed point)
-; Inputs : [bp+8]=address of the whole word [bp+6]=address of the
-; fraction byte [bp+4]=delta (8.8 two's complement)
-; Changes : none
+; add a signed 8 8 speed
 MoveFixed:
         push    bp
         mov     bp, sp
@@ -1003,11 +1142,11 @@ MoveFixed:
         mov     bx, [bp + 6]
         mov     ax, [bp + 4]
         mov     dl, [bx]
-        add     dl, al  ; fraction + low byte of the speed
-        mov     [bx], dl  ; (carry flag = pixel boundary crossed)
+        add     dl, al
+        mov     [bx], dl
         mov     al, ah
-        cbw  ; AX = signed whole pixel part (flags unchanged)
-        adc     [si], ax  ; whole part + carry
+        cbw
+        adc     [si], ax
         pop     di
         pop     si
         pop     dx
@@ -1017,11 +1156,7 @@ MoveFixed:
         pop     bp
         ret     6
 
-; RectOverlap(ax ay aw ah bx by bw bh) to AX
-; Purpose : do two rectangles overlap? (entity collision Section 5.6)
-; Inputs : [bp+18]=ax [bp+16]=ay [bp+14]=aw [bp+12]=ah
-; [bp+10]=bx [bp+8]=by [bp+6]=bw [bp+4]=bh
-; Outputs : AX = 1 if they overlap else 0 Changes : AX only
+; do two rectangles overlap entity collision section
 RectOverlap:
         push    bp
         mov     bp, sp
@@ -1031,19 +1166,19 @@ RectOverlap:
         push    dx
         push    si
         push    di
-        mov     ax, [bp + 10]  ; a.x < b.x + b.w ?
+        mov     ax, [bp + 10]
         add     ax, [bp + 6]
         cmp     [bp + 18], ax
         jge     RectOverlap_no
-        mov     ax, [bp + 18]  ; b.x < a.x + a.w ?
+        mov     ax, [bp + 18]
         add     ax, [bp + 14]
         cmp     [bp + 10], ax
         jge     RectOverlap_no
-        mov     ax, [bp + 8]  ; a.y < b.y + b.h ?
+        mov     ax, [bp + 8]
         add     ax, [bp + 4]
         cmp     [bp + 16], ax
         jge     RectOverlap_no
-        mov     ax, [bp + 16]  ; b.y < a.y + a.h ?
+        mov     ax, [bp + 16]
         add     ax, [bp + 12]
         cmp     [bp + 8], ax
         jge     RectOverlap_no
@@ -1061,11 +1196,7 @@ RectOverlap_out:
         pop     bp
         ret     16
 
-; DrawMap
-; Purpose : draw the visible part of the working map. First column =
-; camera/16 pixel offset = camera mod 16 so the picture
-; scrolls one pixel at a time. Draws 20 columns + 1 partial.
-; Inputs : camera Outputs : none Changes : none
+; draw the visible part of the working
 DrawMap:
         push    ax
         push    bx
@@ -1077,21 +1208,21 @@ DrawMap:
         mov     ax, [camera]
         mov     cl, 4
         shr     ax, cl
-        mov     [dm_col0], ax  ; first map column on screen
+        mov     [dm_col0], ax
         mov     ax, [camera]
         and     ax, 15
         neg     ax
-        mov     [dm_xoff], ax  ; screen x of that column = (camera mod 16)
-        xor     si, si  ; SI = screen column 0..20
+        mov     [dm_xoff], ax
+        xor     si, si
 DrawMap_column:
         mov     ax, [dm_col0]
-        add     ax, si  ; map column
+        add     ax, si
         cmp     ax, MAP_W
         jae     DrawMap_out
         mov     di, ax
-        xor     bx, bx  ; BX = map row 0..11
+        xor     bx, bx
 DrawMap_row:
-        mov     ax, bx  ; index = row*60 + column
+        mov     ax, bx
         mov     dx, MAP_W
         mul     dx
         add     ax, di
@@ -1102,22 +1233,22 @@ DrawMap_row:
         pop     bx
         test    ax, ax
         jz      DrawMap_next_row
-        mov     cx, ax  ; CX = tile code
-        mov     ax, si  ; x = screen column * 16 + offset
+        mov     cx, ax
+        mov     ax, si
         push    cx
         mov     cl, 4
         shl     ax, cl
         pop     cx
         add     ax, [dm_xoff]
         push    ax
-        mov     ax, bx  ; y = row * 16
+        mov     ax, bx
         push    cx
         mov     cl, 4
         shl     ax, cl
         pop     cx
         push    ax
         push    cx
-        call    DrawTile  ; DrawTile(x y code)
+        call    DrawTile
 DrawMap_next_row:
         inc     bx
         cmp     bx, MAP_H
@@ -1135,14 +1266,8 @@ DrawMap_out:
         pop     bx
         pop     ax
         ret
-; Tile artwork (drawn with FillRect) background and HUD
 
-; Helpers for readable drawing code. SI = tile x DI = tile y.
-
-; DrawTile(x y code)
-; Purpose : draw one 16x16 tile at screen position (x y)
-; Inputs : [bp+8]=x (signed) [bp+6]=y [bp+4]=tile code (Appendix A.2)
-; Changes : none
+; draw one 16x16 tile at screen position
 DrawTile:
         push    bp
         mov     bp, sp
@@ -1205,7 +1330,7 @@ skip16:
 skip17:
         jmp     DrawTile_out
 
-DrawTile_ground:  ; brown earth with a brick pattern
+DrawTile_ground:
         mov     ax, si
         add     ax, 0
         push    ax
@@ -1299,7 +1424,7 @@ DrawTile_ground:  ; brown earth with a brick pattern
         call    FillRect
         jmp     DrawTile_out
 
-DrawTile_brick:  ; light bricks with dark mortar
+DrawTile_brick:
         mov     ax, si
         add     ax, 0
         push    ax
@@ -1432,7 +1557,7 @@ DrawTile_brick:  ; light bricks with dark mortar
         call    FillRect
         jmp     DrawTile_out
 
-DrawTile_qblock:  ; golden block with a question mark
+DrawTile_qblock:
         mov     ax, si
         add     ax, 0
         push    ax
@@ -1565,7 +1690,7 @@ DrawTile_qblock:  ; golden block with a question mark
         call    DrawGlyph
         jmp     DrawTile_out
 
-DrawTile_empty:  ; used up block
+DrawTile_empty:
         mov     ax, si
         add     ax, 0
         push    ax
@@ -1876,7 +2001,7 @@ DrawTile_pipe_br:
         call    FillRect
         jmp     DrawTile_out
 
-DrawTile_stair:  ; solid grey step block
+DrawTile_stair:
         mov     ax, si
         add     ax, 0
         push    ax
@@ -1944,7 +2069,7 @@ DrawTile_stair:  ; solid grey step block
         call    FillRect
         jmp     DrawTile_out
 
-DrawTile_coin:  ; loose coin: a sprite blinks its width
+DrawTile_coin:
         push    si
         push    di
         mov     ax, spr_coin
@@ -1954,7 +2079,7 @@ DrawTile_coin:  ; loose coin: a sprite blinks its width
         call    DrawSprite
         jmp     DrawTile_out
 
-DrawTile_pole:  ; flag pole piece (ball on the top piece)
+DrawTile_pole:
         mov     ax, si
         add     ax, 7
         push    ax
@@ -1993,10 +2118,7 @@ DrawTile_out:
         pop     bp
         ret     6
 
-; DrawBackground
-; Purpose : clouds scrolling at half the camera speed (bonus: parallax)
-; the castle behind the flag pole and the sliding flag
-; Inputs : camera flag_y Changes : none
+; clouds scrolling at half the camera speed
 DrawBackground:
         push    ax
         push    bx
@@ -2008,17 +2130,17 @@ DrawBackground:
         mov     si, cloud_table
         mov     cx, CLOUD_COUNT
 DrawBackground_cloud:
-        mov     ax, [si]  ; world x of the cloud
+        mov     ax, [si]
         mov     bx, [camera]
-        shr     bx, 1  ; half speed
+        shr     bx, 1
         sub     ax, bx
         cmp     ax, -40
         jl      DrawBackground_next_cloud
         cmp     ax, SCREEN_W
         jge     DrawBackground_next_cloud
-        mov     dx, [si + 2]  ; y of the cloud
-        mov     bx, ax  ; BX = x DX = y
-        mov     ax, bx  ; three overlapping boxes = a cloud
+        mov     dx, [si + 2]
+        mov     bx, ax
+        mov     ax, bx
         add     ax, 4
         push    ax
         mov     ax, dx
@@ -2063,7 +2185,6 @@ DrawBackground_next_cloud:
         jz      skip18
         jmp     DrawBackground_cloud
 skip18:
-; castle (world x 928..959)
         mov     ax, 928
         sub     ax, [camera]
         cmp     ax, SCREEN_W
@@ -2079,7 +2200,7 @@ skip18:
         mov     ax, C_BROWN
         push    ax
         call    FillRect
-        mov     bx, 0  ; three battlements
+        mov     bx, 0
 DrawBackground_battle:
         mov     ax, bx
         add     ax, si
@@ -2099,7 +2220,7 @@ DrawBackground_battle:
         mov     ax, si
         add     ax, 8
         push    ax
-        mov     ax, 128  ; door
+        mov     ax, 128
         push    ax
         mov     ax, 16
         push    ax
@@ -2109,7 +2230,6 @@ DrawBackground_battle:
         push    ax
         call    FillRect
 DrawBackground_flag:
-; the flag hangs on the pole at column 57
         mov     ax, POLE_COL*TILE - 8
         sub     ax, [camera]
         cmp     ax, -16
@@ -2132,18 +2252,217 @@ DrawBackground_out:
         pop     bx
         pop     ax
         ret
-; Module 9 : player movement and physics (8.8 fixed point)
-; Module 10 : tile collision (one axis at a time)
-; Module 6 : camera
-; Module 13 : score lives coins (AddScore AddCoin AddLife)
 
-; AccelVx(max)
-; Purpose : accelerate Mario's horizontal speed in the POSITIVE direction
-; (the caller negates vx first for the left direction).
-; Braking against the movement is faster than normal acceleration.
-; Above the limit (Shift released) he slows down by friction.
-; Inputs : [bp+4]=maximum speed (8.8) Outputs : vx changed
-; Changes : none
+; top 16 pixel strip score coins world
+DrawHUD:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     ax, 0
+        push    ax
+        mov     ax, 0
+        push    ax
+        mov     ax, SCREEN_W
+        push    ax
+        mov     ax, 16
+        push    ax
+        mov     ax, C_BLACK
+        push    ax
+        call    FillRect
+        mov     ax, 8
+        push    ax
+        mov     ax, 1
+        push    ax
+        mov     ax, str_score
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawText
+        mov     ax, 8
+        push    ax
+        mov     ax, 9
+        push    ax
+        push    word [score_hi]
+        push    word [score_lo]
+        mov     ax, 6
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawNumber
+        mov     ax, 64
+        push    ax
+        mov     ax, 1
+        push    ax
+        mov     ax, str_coins
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawText
+        mov     ax, 64
+        push    ax
+        mov     ax, 9
+        push    ax
+        mov     ax, str_x
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawText
+        mov     ax, 70
+        push    ax
+        mov     ax, 9
+        push    ax
+        push    word [zero_word]
+        push    word [coins]
+        mov     ax, 2
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawNumber
+        mov     ax, 112
+        push    ax
+        mov     ax, 1
+        push    ax
+        mov     ax, str_world
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawText
+        mov     ax, 112
+        push    ax
+        mov     ax, 9
+        push    ax
+        mov     ax, str_world_no
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawText
+        mov     ax, 160
+        push    ax
+        mov     ax, 1
+        push    ax
+        mov     ax, str_time
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawText
+        mov     ax, C_YELLOW
+        cmp     word [time_left], 100
+        jae     DrawHUD_time_colour
+        test    word [frame_no], 8
+        jz      DrawHUD_time_colour
+        mov     ax, C_RED
+DrawHUD_time_colour:
+        mov     word [arg_temp], 160
+        push    word [arg_temp]
+        mov     word [arg_temp], 9
+        push    word [arg_temp]
+        mov     word [arg_temp], 0
+        push    word [arg_temp]
+        push    word [time_left]
+        mov     word [arg_temp], 3
+        push    word [arg_temp]
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawNumber
+        mov     ax, 208
+        push    ax
+        mov     ax, 1
+        push    ax
+        mov     ax, str_lives
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawText
+        mov     ax, 208
+        push    ax
+        mov     ax, 9
+        push    ax
+        mov     ax, str_x
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawText
+        mov     ax, 214
+        push    ax
+        mov     ax, 9
+        push    ax
+        push    word [zero_word]
+        push    word [lives]
+        mov     ax, 2
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawNumber
+        mov     ax, 256
+        push    ax
+        mov     ax, 1
+        push    ax
+        mov     ax, str_health
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawText
+        mov     ax, 1
+        cmp     byte [hp], 0
+        jne     DrawHUD_heart1
+        xor     ax, ax
+DrawHUD_heart1:
+        mov     word [arg_temp], 256
+        push    word [arg_temp]
+        mov     word [arg_temp], 9
+        push    word [arg_temp]
+        push    ax
+        call    DrawHeart
+        xor     ax, ax
+        cmp     byte [hp], 2
+        jne     DrawHUD_heart2
+        mov     ax, 1
+DrawHUD_heart2:
+        mov     word [arg_temp], 268
+        push    word [arg_temp]
+        mov     word [arg_temp], 9
+        push    word [arg_temp]
+        push    ax
+        call    DrawHeart
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; accelerate mario s horizontal speed
 AccelVx:
         push    bp
         mov     bp, sp
@@ -2153,7 +2472,7 @@ AccelVx:
         push    dx
         push    si
         push    di
-        mov     cx, [vx]  ; old speed
+        mov     cx, [vx]
         mov     ax, cx
         cmp     ax, 0
         jl      AccelVx_brake
@@ -2165,7 +2484,7 @@ AccelVx_limit:
         mov     bx, [bp + 4]
         cmp     ax, bx
         jle     AccelVx_store
-        mov     ax, cx  ; over the limit: only friction slows us
+        mov     ax, cx
         sub     ax, FRICTION
         cmp     ax, bx
         jge     AccelVx_store
@@ -2181,10 +2500,7 @@ AccelVx_store:
         pop     bp
         ret     2
 
-; SetForm(form)
-; Purpose : switch Small (0) / Super (1) Mario: HP and hitbox height
-; follow. The feet stay fixed (the top is feet minus height).
-; Inputs : [bp+4]=form Changes : none
+; switch small 0 super 1 mario hp
 SetForm:
         push    bp
         mov     bp, sp
@@ -2197,7 +2513,7 @@ SetForm:
         mov     al, [bp + 4]
         mov     [form], al
         inc     al
-        mov     [hp], al  ; HP = form + 1
+        mov     [hp], al
         mov     word [hero_h], 16
         cmp     byte [form], 0
         je      SetForm_out
@@ -2212,10 +2528,7 @@ SetForm_out:
         pop     bp
         ret     2
 
-; UpdateMario (frame step 3)
-; Purpose : keys to speed gravity jump move X then Y with tile collision
-; Inputs : key_state hero variables Outputs : hero variables
-; Changes : none
+; keys speed gravity jump move
 UpdateMario:
         push    ax
         push    bx
@@ -2225,15 +2538,14 @@ UpdateMario:
         push    di
         push    bp
         mov     ax, [my]
-        mov     [prev_feet], ax  ; feet of the previous frame (stomp test)
+        mov     [prev_feet], ax
 
-; horizontal speed
         mov     bx, WALK_MAX
         cmp     byte [key_state + SC_SHIFT], 0
         je      UpdateMario_have_max
-        mov     bx, RUN_MAX  ; Left Shift = run
+        mov     bx, RUN_MAX
 UpdateMario_have_max:
-        xor     dx, dx  ; DX = +1 right minus 1 left 0 none/both
+        xor     dx, dx
         cmp     byte [key_state + SC_RIGHT], 0
         je      UpdateMario_test_left
         inc     dx
@@ -2251,12 +2563,12 @@ UpdateMario_dir_known:
         jmp     UpdateMario_vertical_speed
 UpdateMario_go_left:
         mov     byte [face], 1
-        neg     word [vx]  ; mirror the problem: left = right with vx
+        neg     word [vx]
         push    bx
         call    AccelVx
         neg     word [vx]
         jmp     UpdateMario_vertical_speed
-UpdateMario_friction:  ; no key: slow down to zero
+UpdateMario_friction:
         mov     ax, [vx]
         cmp     ax, 0
         je      UpdateMario_vertical_speed
@@ -2272,33 +2584,31 @@ UpdateMario_fric_neg:
 UpdateMario_fric_store:
         mov     [vx], ax
 
-; gravity and jump
 UpdateMario_vertical_speed:
         mov     ax, [vy]
         add     ax, GRAVITY
         cmp     ax, MAX_FALL
         jle     UpdateMario_grav_ok
-        mov     ax, MAX_FALL  ; limit the falling speed
+        mov     ax, MAX_FALL
 UpdateMario_grav_ok:
         mov     [vy], ax
         cmp     byte [key_state + SC_SPACE], 0
         jne     UpdateMario_space_down
-        mov     byte [jump_ready], 1  ; Space released: next press may jump
-        cmp     word [vy], JUMP_CUT  ; variable height: cut a rising jump
+        mov     byte [jump_ready], 1
+        cmp     word [vy], JUMP_CUT
         jge     UpdateMario_jump_done
         mov     word [vy], JUMP_CUT
         jmp     UpdateMario_jump_done
 UpdateMario_space_down:
-        cmp     byte [on_ground], 0  ; only from solid ground (no double jump)
+        cmp     byte [on_ground], 0
         je      UpdateMario_jump_done
-        cmp     byte [jump_ready], 0  ; and only after a fresh key press
+        cmp     byte [jump_ready], 0
         je      UpdateMario_jump_done
         mov     word [vy], JUMP_V
         mov     byte [on_ground], 0
         mov     byte [jump_ready], 0
 UpdateMario_jump_done:
 
-; move X then collide move Y then collide
         mov     ax, mx
         push    ax
         mov     ax, mxf
@@ -2314,7 +2624,6 @@ UpdateMario_jump_done:
         call    MoveFixed
         call    ResolveMarioY
 
-; walking animation counter
         cmp     byte [on_ground], 0
         je      UpdateMario_out
         cmp     word [vx], 0
@@ -2330,10 +2639,7 @@ UpdateMario_out:
         pop     ax
         ret
 
-; ResolveMarioX
-; Purpose : after the horizontal move push Mario out of walls and keep
-; him inside the level (never past x = 944)
-; Changes : none
+; after the horizontal move push mario out
 ResolveMarioX:
         push    ax
         push    bx
@@ -2348,8 +2654,8 @@ ResolveMarioX:
         jmp     ResolveMarioX_limits
 skip19:
         jl      ResolveMarioX_left
-        mov     bx, [mx]  ; moving right: test the right edge column
-        add     bx, 13  ; (hitbox = x+2 .. x+13 12 pixels wide)
+        mov     bx, [mx]
+        add     bx, 13
         mov     dx, [my]
         sub     dx, [hero_h]
         push    bx
@@ -2362,16 +2668,16 @@ skip19:
         push    cx
         mov     cl, 4
         sar     ax, cl
-        pop     cx  ; tile column hit
+        pop     cx
         push    cx
         mov     cl, 4
         shl     ax, cl
         pop     cx
-        sub     ax, 14  ; stand against its left side
+        sub     ax, 14
         mov     [mx], ax
         jmp     ResolveMarioX_stop
 ResolveMarioX_left:
-        mov     bx, [mx]  ; moving left: test the left edge column
+        mov     bx, [mx]
         add     bx, 2
         mov     dx, [my]
         sub     dx, [hero_h]
@@ -2391,13 +2697,13 @@ ResolveMarioX_left:
         mov     cl, 4
         shl     ax, cl
         pop     cx
-        sub     ax, 2  ; stand against its right side
+        sub     ax, 2
         mov     [mx], ax
 ResolveMarioX_stop:
         mov     byte [mxf], 0
         mov     word [vx], 0
 ResolveMarioX_limits:
-        cmp     word [mx], MARIO_MAX_X  ; right end of the level
+        cmp     word [mx], MARIO_MAX_X
         jle     ResolveMarioX_out
         mov     word [mx], MARIO_MAX_X
         mov     byte [mxf], 0
@@ -2412,10 +2718,7 @@ ResolveMarioX_out:
         pop     ax
         ret
 
-; ResolveMarioY
-; Purpose : after the vertical move: land on floors (resets the stomp
-; chain) or bump the head on ceilings and trigger the block
-; Changes : none
+; after the vertical move land on floors
 ResolveMarioY:
         push    ax
         push    bx
@@ -2425,18 +2728,18 @@ ResolveMarioY:
         push    di
         push    bp
         mov     bx, [mx]
-        add     bx, 2  ; left foot / head sample
+        add     bx, 2
         mov     cx, bx
-        add     cx, 11  ; right sample (x+13)
+        add     cx, 11
         cmp     word [vy], 0
         jl      ResolveMarioY_rising
-        push    word [my]  ; pixel row just below the feet
+        push    word [my]
         push    bx
         push    cx
         call    RowSolid
         test    ax, ax
         jz      ResolveMarioY_in_air
-        mov     ax, [my]  ; land: stand exactly on the tile top
+        mov     ax, [my]
         and     ax, 0FFF0h
         mov     [my], ax
         mov     byte [myf], 0
@@ -2450,7 +2753,7 @@ ResolveMarioY_in_air:
 ResolveMarioY_rising:
         mov     byte [on_ground], 0
         mov     dx, [my]
-        sub     dx, [hero_h]  ; DX = top pixel row of Mario
+        sub     dx, [hero_h]
         push    dx
         push    bx
         push    cx
@@ -2461,19 +2764,19 @@ ResolveMarioY_rising:
         push    cx
         mov     cl, 4
         sar     si, cl
-        pop     cx  ; SI = tile row that was hit
+        pop     cx
         mov     ax, si
         inc     ax
         push    cx
         mov     cl, 4
         shl     ax, cl
-        pop     cx  ; new top = just below that tile row
+        pop     cx
         add     ax, [hero_h]
         mov     [my], ax
         mov     byte [myf], 0
-        mov     word [vy], 0  ; he starts falling
+        mov     word [vy], 0
         mov     ax, [mx]
-        add     ax, 8  ; centre of the head decides which block
+        add     ax, 8
         push    cx
         mov     cl, 4
         shr     ax, cl
@@ -2491,11 +2794,7 @@ ResolveMarioY_out:
         pop     ax
         ret
 
-; UpdateCamera (Module 6 frame step 8 rule of Section 5.3)
-; Purpose : follow Mario once he passes screen x = 160 never scroll left
-; stop at the end of the level keep Mario inside the left edge
-; Inputs : mx camera Outputs : camera mx vx
-; Changes : none
+; follow mario once he passes screen
 UpdateCamera:
         push    ax
         push    bx
@@ -2505,23 +2804,23 @@ UpdateCamera:
         push    di
         push    bp
         mov     ax, [mx]
-        sub     ax, [camera]  ; screen_x = world_x minus camera_x
+        sub     ax, [camera]
         cmp     ax, CAM_FOLLOW
         jle     UpdateCamera_left_wall
         mov     ax, [mx]
-        sub     ax, CAM_FOLLOW  ; new camera = Mario minus 160
+        sub     ax, CAM_FOLLOW
         cmp     ax, CAM_MAX
         jle     UpdateCamera_not_past_end
-        mov     ax, CAM_MAX  ; clamp at the last position
+        mov     ax, CAM_MAX
 UpdateCamera_not_past_end:
-        cmp     ax, [camera]  ; never decrease
+        cmp     ax, [camera]
         jle     UpdateCamera_left_wall
         mov     [camera], ax
 UpdateCamera_left_wall:
         mov     ax, [mx]
         cmp     ax, [camera]
         jge     UpdateCamera_out
-        mov     ax, [camera]  ; invisible wall at the left edge
+        mov     ax, [camera]
         mov     [mx], ax
         mov     byte [mxf], 0
         mov     word [vx], 0
@@ -2535,10 +2834,90 @@ UpdateCamera_out:
         pop     ax
         ret
 
-; CheckDeathAndFlag (frame step 7)
-; Purpose : pit death (top of Mario below the map) clock at 0 and
-; touching the flag pole (starts the win sequence)
-; Changes : none
+; 32 bit score points with add adc
+AddScore:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        mov     ax, [bp + 4]
+        add     [score_lo], ax
+        adc     word [score_hi], 0
+        cmp     word [score_hi], MAX_SCORE_HI
+        jb      AddScore_out
+        ja      AddScore_clamp
+        cmp     word [score_lo], MAX_SCORE_LO
+        jbe     AddScore_out
+AddScore_clamp:
+        mov     word [score_hi], MAX_SCORE_HI
+        mov     word [score_lo], MAX_SCORE_LO
+AddScore_out:
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     2
+
+; lives 1 never above 99 changes none
+AddLife:
+        cmp     word [lives], MAX_LIVES
+        jae     AddLife_out
+        inc     word [lives]
+AddLife_out:
+        ret
+
+; coins 1 the 100th coin gives
+AddCoin:
+        inc     word [coins]
+        cmp     word [coins], 100
+        jb      AddCoin_out
+        mov     word [coins], 0
+        call    AddLife
+AddCoin_out:
+        ret
+
+; award the stomp chain points for this
+StompScore:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        xor ax, ax
+        mov     al, [stomp_chain]
+        cmp     ax, 10
+        jae     StompScore_one_up
+        shl     ax, 1
+        mov     bx, ax
+        push    word [chain_points + bx]
+        call    AddScore
+        jmp     StompScore_advance
+StompScore_one_up:
+        call    AddLife
+StompScore_advance:
+        cmp     byte [stomp_chain], 100
+        jae     StompScore_out
+        inc     byte [stomp_chain]
+StompScore_out:
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; pit death top of mario below
 CheckDeathAndFlag:
         push    ax
         push    bx
@@ -2551,14 +2930,14 @@ CheckDeathAndFlag:
         jne     CheckDeathAndFlag_out
         mov     ax, [my]
         sub     ax, [hero_h]
-        cmp     ax, MAP_BOTTOM  ; y >= 192: fell into a pit
+        cmp     ax, MAP_BOTTOM
         jl      CheckDeathAndFlag_not_pit
         mov     ax, 0
         push    ax
         call    StartDying
         jmp     CheckDeathAndFlag_out
 CheckDeathAndFlag_not_pit:
-        cmp     word [time_left], 0  ; the clock ran out
+        cmp     word [time_left], 0
         jne     CheckDeathAndFlag_not_time
         mov     ax, 1
         push    ax
@@ -2566,9 +2945,9 @@ CheckDeathAndFlag_not_pit:
         jmp     CheckDeathAndFlag_out
 CheckDeathAndFlag_not_time:
         mov     bx, [mx]
-        add     bx, 8  ; centre of Mario
+        add     bx, 8
         mov     si, [my]
-        sub     si, [hero_h]  ; SI = scan from the head down to the feet
+        sub     si, [hero_h]
 CheckDeathAndFlag_scan:
         cmp     si, [my]
         jge     CheckDeathAndFlag_out
@@ -2591,10 +2970,7 @@ CheckDeathAndFlag_out:
         pop     ax
         ret
 
-; UpdateTimers (frame step 6)
-; Purpose : the 300 second clock (one unit per 30 timer ticks counted from
-; the real tick counter) invulnerability frames effects
-; Changes : none
+; the 300 second clock one unit per
 UpdateTimers:
         push    ax
         push    bx
@@ -2628,10 +3004,7 @@ UpdateTimers_effects:
         pop     ax
         ret
 
-; DrawEntities
-; Purpose : enemies shells mushrooms and coin pops minus the camera
-; (only when on screen: minus 16 < screen_x < 320)
-; Changes : none
+; enemies shells mushrooms and coin pops minus
 DrawEntities:
         push    ax
         push    bx
@@ -2652,14 +3025,14 @@ skip34:
         jmp     DrawEntities_next
 skip35:
         mov     di, [si + E_X]
-        sub     di, [camera]  ; DI = screen x
+        sub     di, [camera]
         cmp     di, -16
         jg      skip36
         jmp     DrawEntities_next
 skip36:
         cmp     di, SCREEN_W
         jge     DrawEntities_next
-        xor     dx, dx  ; DX = sprite flags
+        xor     dx, dx
         mov     bx, spr_goomba
         mov     al, [si + E_TYPE]
         cmp     al, ET_GOOMBA
@@ -2674,7 +3047,7 @@ DrawEntities_goomba:
         mov     bx, spr_goomba_flat
         jmp     DrawEntities_draw
 DrawEntities_goomba_walk:
-        test    word [frame_no], 8  ; walking animation: swap feet every 8 frames
+        test    word [frame_no], 8
         jz      DrawEntities_draw
         mov     dx, SPR_MIRROR
         jmp     DrawEntities_draw
@@ -2683,7 +3056,7 @@ DrawEntities_koopa:
         cmp     byte [si + E_STATE], ES_WALK
         jne     DrawEntities_draw
         mov     bx, spr_koopa
-        test    byte [si + E_DIR], 80h  ; the Koopa picture looks left
+        test    byte [si + E_DIR], 80h
         jnz     DrawEntities_draw
         mov     dx, SPR_MIRROR
 DrawEntities_draw:
@@ -2724,10 +3097,7 @@ DrawEntities_fx_next:
         pop     ax
         ret
 
-; DrawMario
-; Purpose : draw Small (16x16) or Super (16x32) Mario with the right
-; pose facing and blinking while invulnerable
-; Changes : none
+; draw small 16x16 or super 16x32 mario
 DrawMario:
         push    ax
         push    bx
@@ -2740,7 +3110,7 @@ DrawMario:
         je      skip37
         jmp     DrawMario_out
 skip37:
-        cmp     word [invuln], 0  ; blink: draw only on alternate frames
+        cmp     word [invuln], 0
         je      DrawMario_visible
         test    word [frame_no], 1
         jz      skip38
@@ -2748,9 +3118,9 @@ skip37:
 skip38:
 DrawMario_visible:
         mov     ax, [mx]
-        sub     ax, [camera]  ; screen x
+        sub     ax, [camera]
         mov     di, ax
-        xor     bx, bx  ; BX = pose: 0 stand 1 run 2 jump
+        xor     bx, bx
         cmp     byte [on_ground], 0
         jne     DrawMario_on_ground
         mov     bx, 2
@@ -2758,11 +3128,11 @@ DrawMario_visible:
 DrawMario_on_ground:
         cmp     word [vx], 0
         je      DrawMario_pose_done
-        test    byte [anim], 4  ; swap run / stand pictures
+        test    byte [anim], 4
         jz      DrawMario_pose_done
         mov     bx, 1
 DrawMario_pose_done:
-        shl     bx, 1  ; word table index
+        shl     bx, 1
         xor     dx, dx
         cmp     byte [face], 0
         je      DrawMario_flags_ok
@@ -2779,7 +3149,7 @@ DrawMario_flags_ok:
         call    DrawSprite
         jmp     DrawMario_out
 DrawMario_super:
-        push    di  ; upper half
+        push    di
         mov     ax, [my]
         sub     ax, 32
         push    ax
@@ -2787,7 +3157,7 @@ DrawMario_super:
         push    ax
         push    dx
         call    DrawSprite
-        push    di  ; lower half (legs depend on the pose)
+        push    di
         mov     ax, [my]
         sub     ax, 16
         push    ax
@@ -2803,83 +3173,76 @@ DrawMario_out:
         pop     bx
         pop     ax
         ret
-; DATA (variables grouped by purpose then tables strings and artwork)
 
-
-; system: timer vectors frame buffer
-tick            dw      0  ; incremented by TimerISR (30 per second)
+tick            dw      0
 last_tick       dw      0
-bios_acc        dw      0  ; decides when the BIOS timer handler is chained
-frame_ticks     dw      1  ; ticks since the previous frame
-frame_no        dw      0  ; frame counter (animation blinking)
+bios_acc        dw      0
+frame_ticks     dw      1
+frame_no        dw      0
 old_int08       dd      0
 old_int09       dd      0
 handlers_on     db      0
-fb_seg          dw      0  ; segment of the 64000 byte frame buffer
+fb_seg          dw      0
 
-; keyboard (Module 7)
-key_state       times 128 db 0  ; 1 while the key is held
-key_edge        times 128 db 0  ; 1 once per fresh key press
+key_state       times 128 db 0
+key_edge        times 128 db 0
 
-; game
 state           db      ST_TITLE
 state_timer     dw      0
-menu_sel        db      0  ; 0 = START GAME 1 = EXIT
+menu_sel        db      0
 win_phase       db      0
 mario_hidden    db      0
 arg_temp        dw      0
 zero_word       dw      0
-score_lo        dw      0  ; 32 bit score (two words)
+score_lo        dw      0
 score_hi        dw      0
 coins           dw      0
 lives           dw      START_LIVES
 time_left       dw      LEVEL_TIME
-clock_acc       dw      0  ; ticks collected towards the next second
-camera          dw      0  ; world x of the left edge of the screen
-flag_y          dw      40  ; y of the flag on the pole
+clock_acc       dw      0
+camera          dw      0
+flag_y          dw      40
 level_bonus     dw      0
 
-; hero (Mario): positions are 16.8 fixed point (word + fraction byte)
-; speeds are 8.8 fixed point
-mx              dw      0  ; world x of the sprite's left edge
+mx              dw      0
 mxf             db      0
-my              dw      0  ; world y of the FEET (bottom edge)
+my              dw      0
 myf             db      0
 vx              dw      0
 vy              dw      0
 on_ground       db      0
-face            db      0  ; 0 = right 1 = left
-form            db      0  ; 0 = Small 1 = Super
-hp              db      1  ; health 1 or 2
-hero_h          dw      16  ; hitbox height: 16 or 32
-invuln          dw      0  ; frames of invulnerability left
+face            db      0
+form            db      0
+hp              db      1
+hero_h          dw      16
+invuln          dw      0
 stomp_chain     db      0
 anim            db      0
 jump_ready      db      1
 prev_feet       dw      0
-mr_x            dw      0  ; Mario's hitbox for entity tests
+mr_x            dw      0
 mr_y            dw      0
-dm_col0         dw      0  ; DrawMap scratch
+dm_col0         dw      0
 dm_xoff         dw      0
 
-; tables
 enemy_tbl       times E_MAX*E_SIZE db 0
 fx_tbl          times FX_MAX*FX_SIZE db 0
-level_orig      times MAP_SIZE db 0  ; never changed
-level_work      times MAP_SIZE db 0  ; changes while playing
+level_orig      times MAP_SIZE db 0
+level_work      times MAP_SIZE db 0
+
+chain_points    dw      100, 200, 400, 500, 800, 1000, 2000, 4000, 5000, 8000
 cloud_table     dw      30,26, 130,44, 230,28, 330,46, 430,26, 530,42, 630,30, 90,60, 480,62
 small_pose      dw      spr_mario_stand, spr_mario_run, spr_mario_jump
 super_pose      dw      spr_super_stand, spr_super_run, spr_super_jump
+heart_rows      db      066h, 0FFh, 0FFh, 07Eh, 03Ch, 018h
 
-; palette: 24 colours 6 bits per channel (R G B)
-palette_data    db      0,0,0,     23,37,63,  53,8,2,    63,46,28  ; black sky red skin
-                db      28,14,2,   50,28,8,   63,50,6,   4,46,8  ; dkbrown brown gold green
-                db      2,24,4,    63,63,63,  38,38,38,  6,14,56  ; dkgreen white grey blue
-                db      46,26,10,  58,40,18,  63,60,10,  0,0,0  ; (spare) tan yellow outline
-                db      36,12,48,  52,30,60,  63,38,4,   63,34,44  ; purple lilac orange pink
-                db      6,44,48,   0,0,0,     0,0,0,     0,0,0  ; teal
+palette_data    db      0,0,0,     23,37,63,  53,8,2,    63,46,28
+                db      28,14,2,   50,28,8,   63,50,6,   4,46,8
+                db      2,24,4,    63,63,63,  38,38,38,  6,14,56
+                db      46,26,10,  58,40,18,  63,60,10,  0,0,0
+                db      36,12,48,  52,30,60,  63,38,4,   63,34,44
+                db      6,44,48,   0,0,0,     0,0,0,     0,0,0
 
-; character lists used by BuildMap and BuildSprites
 map_chars       db      ".#BQME[]()SoF"
 MAP_CHARS_LEN   equ     13
 spr_chars       db      ".RSNBYGgWKODXTPpELC"
@@ -2887,27 +3250,72 @@ SPR_CHARS_LEN   equ     19
 spr_cols        db      0, C_RED, C_SKIN, C_DKBROWN, C_BLUE, C_YELLOW, C_GREEN, C_DKGREEN
                 db      C_WHITE, C_OUTLINE, C_BROWN, C_GOOMBA, C_GRAY, C_TAN, 16, 17, 18, 19, 20
 
-; strings (zero terminated; font has 0 to 9 A Z minus : ! ?)
 msg_nomem       db      "Not enough memory.", 13, 10, "$"
+str_score       db      "SCORE", 0
+str_coins       db      "COINS", 0
+str_world       db      "WORLD", 0
+str_world_no    db      "1-1", 0
+str_time        db      "TIME", 0
+str_lives       db      "LIVES", 0
+str_health      db      "HEALTH", 0
+str_x           db      "X", 0
+font_data:
+        db 0Eh,11h,13h,15h,19h,11h,0Eh
+        db 04h,0Ch,04h,04h,04h,04h,0Eh
+        db 0Eh,11h,01h,02h,04h,08h,1Fh
+        db 1Fh,02h,04h,02h,01h,11h,0Eh
+        db 02h,06h,0Ah,12h,1Fh,02h,02h
+        db 1Fh,10h,1Eh,01h,01h,11h,0Eh
+        db 06h,08h,10h,1Eh,11h,11h,0Eh
+        db 1Fh,01h,02h,04h,08h,08h,08h
+        db 0Eh,11h,11h,0Eh,11h,11h,0Eh
+        db 0Eh,11h,11h,0Fh,01h,02h,0Ch
+        db 0Eh,11h,11h,1Fh,11h,11h,11h
+        db 1Eh,11h,11h,1Eh,11h,11h,1Eh
+        db 0Eh,11h,10h,10h,10h,11h,0Eh
+        db 1Eh,11h,11h,11h,11h,11h,1Eh
+        db 1Fh,10h,10h,1Eh,10h,10h,1Fh
+        db 1Fh,10h,10h,1Eh,10h,10h,10h
+        db 0Eh,11h,10h,17h,11h,11h,0Fh
+        db 11h,11h,11h,1Fh,11h,11h,11h
+        db 0Eh,04h,04h,04h,04h,04h,0Eh
+        db 07h,02h,02h,02h,02h,12h,0Ch
+        db 11h,12h,14h,18h,14h,12h,11h
+        db 10h,10h,10h,10h,10h,10h,1Fh
+        db 11h,1Bh,15h,15h,11h,11h,11h
+        db 11h,11h,19h,15h,13h,11h,11h
+        db 0Eh,11h,11h,11h,11h,11h,0Eh
+        db 1Eh,11h,11h,1Eh,10h,10h,10h
+        db 0Eh,11h,11h,11h,15h,12h,0Dh
+        db 1Eh,11h,11h,1Eh,14h,12h,11h
+        db 0Fh,10h,10h,0Eh,01h,01h,1Eh
+        db 1Fh,04h,04h,04h,04h,04h,04h
+        db 11h,11h,11h,11h,11h,11h,0Eh
+        db 11h,11h,11h,11h,11h,0Ah,04h
+        db 11h,11h,11h,15h,15h,15h,0Ah
+        db 11h,11h,0Ah,04h,0Ah,11h,11h
+        db 11h,11h,11h,0Ah,04h,04h,04h
+        db 1Fh,01h,02h,04h,08h,10h,1Fh
+        db 00h,00h,00h,1Fh,00h,00h,00h
+        db 00h,04h,04h,00h,04h,04h,00h
+        db 04h,04h,04h,04h,04h,00h,04h
+        db 0Eh,11h,01h,02h,04h,00h,04h
 
-; the level: 60 columns x 12 rows one character per tile
-; . sky # ground B brick Q ? block(coin) M ? block(mushroom) E empty
-; [ ] top of pipe ( ) body of pipe S stair block o coin F flag pole
 level_src:
-        db      "............................................................"  ; row 0
-        db      "............................................................"  ; row 1
-        db      ".........................................................F.."  ; row 2
-        db      ".........................................................F.."  ; row 3
-        db      ".........................................................F.."  ; row 4
-        db      ".........................................................F.."  ; row 5
-        db      "......Q.M.Q.BBB.......oo........MQ..........BBB......S...F.."  ; row 6
-        db      ".................ooo......[]..........oo....ooo.....SS...F.."  ; row 7
-        db      "....oo................[]..().......................SSS...F.."  ; row 8
-        db      "......................()..()......................SSSS...S.."  ; row 9
-        db      "#################...##################..####################"  ; row 10
-        db      "#################...##################..####################"  ; row 11
+        db      "............................................................"
+        db      "............................................................"
+        db      ".........................................................F.."
+        db      ".........................................................F.."
+        db      ".........................................................F.."
+        db      ".........................................................F.."
+        db      "......Q.M.Q.BBB.......oo........MQ..........BBB......S...F.."
+        db      ".................ooo......[]..........oo....ooo.....SS...F.."
+        db      "....oo................[]..().......................SSS...F.."
+        db      "......................()..()......................SSSS...S.."
+        db      "#################...##################..####################"
+        db      "#################...##################..####################"
 
-; sprite artwork: 16x16 one character = one pixel (converted by BuildSprites)
+; ---- sprite artwork: 16x16, one character = one pixel (converted by BuildSprites)
 sprite_data:
 spr_mario_stand:
         db      "....YYYYYY......"
