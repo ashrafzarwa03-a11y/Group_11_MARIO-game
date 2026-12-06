@@ -825,6 +825,123 @@ IsSolid_store:
         pop     bp
         ret     4
 
+; is any tile on the vertical line
+ColumnSolid:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        mov     si, [bp + 6]
+ColumnSolid_sample:
+        cmp     si, [bp + 4]
+        jge     ColumnSolid_last
+        push    word [bp + 8]
+        push    si
+        call    IsSolid
+        test    ax, ax
+        jnz     ColumnSolid_hit
+        add     si, TILE
+        jmp     ColumnSolid_sample
+ColumnSolid_last:
+        push    word [bp + 8]
+        mov     ax, [bp + 4]
+        dec     ax
+        push    ax
+        call    IsSolid
+        test    ax, ax
+        jnz     ColumnSolid_hit
+        mov     word [bp - 2], 0
+        jmp     ColumnSolid_out
+ColumnSolid_hit:
+        mov     word [bp - 2], 1
+ColumnSolid_out:
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     6
+
+; is any tile on the horizontal line
+RowSolid:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    word [bp + 6]
+        push    word [bp + 8]
+        call    IsSolid
+        test    ax, ax
+        jnz     RowSolid_hit
+        push    word [bp + 4]
+        push    word [bp + 8]
+        call    IsSolid
+        test    ax, ax
+        jnz     RowSolid_hit
+        mov     word [bp - 2], 0
+        jmp     RowSolid_out
+RowSolid_hit:
+        mov     word [bp - 2], 1
+RowSolid_out:
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     6
+
+; do two rectangles overlap entity collision section
+RectOverlap:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        mov     ax, [bp + 10]
+        add     ax, [bp + 6]
+        cmp     [bp + 18], ax
+        jge     RectOverlap_no
+        mov     ax, [bp + 18]
+        add     ax, [bp + 14]
+        cmp     [bp + 10], ax
+        jge     RectOverlap_no
+        mov     ax, [bp + 8]
+        add     ax, [bp + 4]
+        cmp     [bp + 16], ax
+        jge     RectOverlap_no
+        mov     ax, [bp + 16]
+        add     ax, [bp + 12]
+        cmp     [bp + 8], ax
+        jge     RectOverlap_no
+        mov     word [bp - 2], 1
+        jmp     RectOverlap_out
+RectOverlap_no:
+        mov     word [bp - 2], 0
+RectOverlap_out:
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     16
+
 ; draw the visible part of the working
 DrawMap:
         push    ax
@@ -1882,6 +1999,161 @@ DrawBackground_out:
         pop     ax
         ret
 
+; after the horizontal move push mario out
+ResolveMarioX:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     ax, [vx]
+        cmp     ax, 0
+        jne     skip19
+        jmp     ResolveMarioX_limits
+skip19:
+        jl      ResolveMarioX_left
+        mov     bx, [mx]
+        add     bx, 13
+        mov     dx, [my]
+        sub     dx, [hero_h]
+        push    bx
+        push    dx
+        push    word [my]
+        call    ColumnSolid
+        test    ax, ax
+        jz      ResolveMarioX_limits
+        mov     ax, bx
+        push    cx
+        mov     cl, 4
+        sar     ax, cl
+        pop     cx
+        push    cx
+        mov     cl, 4
+        shl     ax, cl
+        pop     cx
+        sub     ax, 14
+        mov     [mx], ax
+        jmp     ResolveMarioX_stop
+ResolveMarioX_left:
+        mov     bx, [mx]
+        add     bx, 2
+        mov     dx, [my]
+        sub     dx, [hero_h]
+        push    bx
+        push    dx
+        push    word [my]
+        call    ColumnSolid
+        test    ax, ax
+        jz      ResolveMarioX_limits
+        mov     ax, bx
+        push    cx
+        mov     cl, 4
+        sar     ax, cl
+        pop     cx
+        inc     ax
+        push    cx
+        mov     cl, 4
+        shl     ax, cl
+        pop     cx
+        sub     ax, 2
+        mov     [mx], ax
+ResolveMarioX_stop:
+        mov     byte [mxf], 0
+        mov     word [vx], 0
+ResolveMarioX_limits:
+        cmp     word [mx], MARIO_MAX_X
+        jle     ResolveMarioX_out
+        mov     word [mx], MARIO_MAX_X
+        mov     byte [mxf], 0
+        mov     word [vx], 0
+ResolveMarioX_out:
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; after the vertical move land on floors
+ResolveMarioY:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     bx, [mx]
+        add     bx, 2
+        mov     cx, bx
+        add     cx, 11
+        cmp     word [vy], 0
+        jl      ResolveMarioY_rising
+        push    word [my]
+        push    bx
+        push    cx
+        call    RowSolid
+        test    ax, ax
+        jz      ResolveMarioY_in_air
+        mov     ax, [my]
+        and     ax, 0FFF0h
+        mov     [my], ax
+        mov     byte [myf], 0
+        mov     word [vy], 0
+        mov     byte [on_ground], 1
+        mov     byte [stomp_chain], 0
+        jmp     ResolveMarioY_out
+ResolveMarioY_in_air:
+        mov     byte [on_ground], 0
+        jmp     ResolveMarioY_out
+ResolveMarioY_rising:
+        mov     byte [on_ground], 0
+        mov     dx, [my]
+        sub     dx, [hero_h]
+        push    dx
+        push    bx
+        push    cx
+        call    RowSolid
+        test    ax, ax
+        jz      ResolveMarioY_out
+        mov     si, dx
+        push    cx
+        mov     cl, 4
+        sar     si, cl
+        pop     cx
+        mov     ax, si
+        inc     ax
+        push    cx
+        mov     cl, 4
+        shl     ax, cl
+        pop     cx
+        add     ax, [hero_h]
+        mov     [my], ax
+        mov     byte [myf], 0
+        mov     word [vy], 0
+        mov     ax, [mx]
+        add     ax, 8
+        push    cx
+        mov     cl, 4
+        shr     ax, cl
+        pop     cx
+        push    ax
+        push    si
+        call    HitBlock
+ResolveMarioY_out:
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
 ; follow mario once he passes screen
 UpdateCamera:
         push    ax
@@ -1913,6 +2185,59 @@ UpdateCamera_left_wall:
         mov     byte [mxf], 0
         mov     word [vx], 0
 UpdateCamera_out:
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; pit death top of mario below
+CheckDeathAndFlag:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        cmp     byte [state], ST_PLAYING
+        jne     CheckDeathAndFlag_out
+        mov     ax, [my]
+        sub     ax, [hero_h]
+        cmp     ax, MAP_BOTTOM
+        jl      CheckDeathAndFlag_not_pit
+        mov     ax, 0
+        push    ax
+        call    StartDying
+        jmp     CheckDeathAndFlag_out
+CheckDeathAndFlag_not_pit:
+        cmp     word [time_left], 0
+        jne     CheckDeathAndFlag_not_time
+        mov     ax, 1
+        push    ax
+        call    StartDying
+        jmp     CheckDeathAndFlag_out
+CheckDeathAndFlag_not_time:
+        mov     bx, [mx]
+        add     bx, 8
+        mov     si, [my]
+        sub     si, [hero_h]
+CheckDeathAndFlag_scan:
+        cmp     si, [my]
+        jge     CheckDeathAndFlag_out
+        push    bx
+        push    si
+        call    GetTile
+        cmp     ax, T_POLE
+        je      CheckDeathAndFlag_touched
+        add     si, 8
+        jmp     CheckDeathAndFlag_scan
+CheckDeathAndFlag_touched:
+        call    StartWin
+CheckDeathAndFlag_out:
         pop     bp
         pop     di
         pop     si
