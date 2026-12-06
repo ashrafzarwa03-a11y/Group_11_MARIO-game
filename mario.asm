@@ -438,6 +438,140 @@ retrace_exit_2:
         pop     ax
         ret
 
+; convert the ascii level text to tile
+BuildMap:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     si, level_src
+        mov     di, level_orig
+        mov     cx, MAP_SIZE
+BuildMap_next:
+        lodsb
+        push    cx
+        push    di
+        mov     di, map_chars
+        mov     cx, MAP_CHARS_LEN
+        repne   scasb
+        mov     ax, MAP_CHARS_LEN - 1
+        sub     ax, cx
+        pop     di
+        pop     cx
+        stosb
+        loop    BuildMap_next
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; restore the working map from the untouched
+ResetMap:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     si, level_orig
+        mov     di, level_work
+        mov     cx, MAP_SIZE/2
+        rep     movsw
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; tile code at a world pixel position
+GetTile:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        mov     ax, [bp + 6]
+        mov     bx, [bp + 4]
+        cmp     ax, 0
+        jl      GetTile_solid_edge
+        cmp     ax, WORLD_W
+        jge     GetTile_solid_edge
+        cmp     bx, 0
+        jl      GetTile_sky
+        cmp     bx, MAP_BOTTOM
+        jge     GetTile_sky
+        mov     cl, 4
+        shr     ax, cl
+        shr     bx, cl
+        mov     dx, MAP_W
+        push    ax
+        mov     ax, bx
+        mul     dx
+        pop     bx
+        add     bx, ax
+        xor     ax, ax
+        mov     al, [level_work + bx]
+        jmp     GetTile_done
+GetTile_solid_edge:
+        mov     ax, T_GROUND
+        jmp     GetTile_done
+GetTile_sky:
+        xor     ax, ax
+GetTile_done:
+        mov     [bp - 2], ax
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     4
+
+; 1 if the tile at that world
+IsSolid:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    word [bp + 6]
+        push    word [bp + 4]
+        call    GetTile
+        xor     bx, bx
+        cmp     ax, T_GROUND
+        jb      IsSolid_store
+        cmp     ax, T_STAIR
+        ja      IsSolid_store
+        mov     bx, 1
+IsSolid_store:
+        mov     [bp - 2], bx
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     4
+
 tick            dw      0
 last_tick       dw      0
 bios_acc        dw      0
@@ -501,4 +635,19 @@ palette_data    db      0,0,0,     23,37,63,  53,8,2,    63,46,28
                 db      36,12,48,  52,30,60,  63,38,4,   63,34,44
                 db      6,44,48,   0,0,0,     0,0,0,     0,0,0
 
+map_chars       db      ".#BQME[]()SoF"
+MAP_CHARS_LEN   equ     13
 msg_nomem       db      "Not enough memory.", 13, 10, "$"
+level_src:
+        db      "............................................................"
+        db      "............................................................"
+        db      ".........................................................F.."
+        db      ".........................................................F.."
+        db      ".........................................................F.."
+        db      ".........................................................F.."
+        db      "......Q.M.Q.BBB.......oo........MQ..........BBB......S...F.."
+        db      ".................ooo......[]..........oo....ooo.....SS...F.."
+        db      "....oo................[]..().......................SSS...F.."
+        db      "......................()..()......................SSSS...S.."
+        db      "#################...##################..####################"
+        db      "#################...##################..####################"
