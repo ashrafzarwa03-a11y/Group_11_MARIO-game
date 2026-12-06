@@ -213,6 +213,13 @@ run_done:
         jmp     main_frame_loop
 skip3:
 
+ExitProgram:
+        call    RestoreHandlers
+        mov     ax, 0003h
+        int     10h
+        mov     ax, 4C00h
+        int     21h
+
 no_memory:
         mov     dx, msg_nomem
         mov     ah, 09h
@@ -303,6 +310,51 @@ InstallHandlers:
         mov     byte [handlers_on], 1
         sti
         pop     es
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; give the keyboard the timer vector
+RestoreHandlers:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        push    ds
+        cmp     byte [handlers_on], 0
+        je      RestoreHandlers_out
+        cli
+        mov     al, 36h
+        out     43h, al
+        xor     al, al
+        out     40h, al
+        out     40h, al
+        mov     dx, [old_int08]
+        mov     ax, [old_int08+2]
+        mov     ds, ax
+        mov     ax, 2508h
+        int     21h
+        mov     ax, cs
+        mov     ds, ax
+        mov     dx, [old_int09]
+        mov     ax, [old_int09+2]
+        mov     ds, ax
+        mov     ax, 2509h
+        int     21h
+        mov     ax, cs
+        mov     ds, ax
+        mov     byte [handlers_on], 0
+        sti
+RestoreHandlers_out:
+        pop     ds
         pop     bp
         pop     di
         pop     si
@@ -3583,6 +3635,37 @@ HurtMario_out:
         pop     ax
         ret
 
+; begin the death sequence section 5 8
+StartDying:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        mov     byte [hp], 0
+        mov     ax, ST_DYING
+        push    ax
+        call    SetState
+        mov     word [vx], 0
+        mov     word [vy], 0
+        cmp     word [bp + 4], 0
+        je      StartDying_no_hop
+        mov     word [vy], DEATH_HOP
+StartDying_no_hop:
+        mov     byte [on_ground], 0
+        mov     word [invuln], 0
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     2
+
 ; mario landed on an enemy goomba
 StompEnemy:
         push    bp
@@ -3832,6 +3915,127 @@ CheckDeathAndFlag_out:
         pop     ax
         ret
 
+; flag pole touched section 5 11 freeze
+StartWin:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     ax, [my]
+        dec     ax
+        push    cx
+        mov     cl, 4
+        sar     ax, cl
+        pop     cx
+        mov     bx, 5000
+        cmp     ax, 3
+        jle     StartWin_award
+        mov     bx, 2000
+        cmp     ax, 4
+        je      StartWin_award
+        mov     bx, 800
+        cmp     ax, 5
+        je      StartWin_award
+        mov     bx, 400
+        cmp     ax, 7
+        jle     StartWin_award
+        mov     bx, 100
+StartWin_award:
+        push    bx
+        call    AddScore
+        mov     ax, ST_WINSEQ
+        push    ax
+        call    SetState
+        mov     byte [win_phase], 0
+        mov     word [mx], POLE_COL*TILE - 4
+        mov     byte [mxf], 0
+        mov     word [vx], 0
+        mov     word [vy], 0
+        mov     byte [on_ground], 1
+        mov     word [invuln], 0
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; everything that restarts with a new life
+ResetLevel:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        call    ResetMap
+        mov     si, enemy_init
+        mov     di, enemy_tbl
+        mov     cx, E_MAX*E_SIZE/2
+        rep     movsw
+        mov     di, fx_tbl
+        mov     cx, FX_MAX*FX_SIZE/2
+        xor     ax, ax
+        rep     stosw
+        mov     word [mx], START_X
+        mov     byte [mxf], 0
+        mov     word [my], START_FEET_Y
+        mov     byte [myf], 0
+        mov     word [vx], 0
+        mov     word [vy], 0
+        mov     byte [on_ground], 1
+        mov     byte [face], 0
+        mov     ax, 0
+        push    ax
+        call    SetForm
+        mov     word [invuln], 0
+        mov     byte [stomp_chain], 0
+        mov     byte [anim], 0
+        mov     byte [jump_ready], 1
+        mov     word [camera], 0
+        mov     word [time_left], LEVEL_TIME
+        mov     word [clock_acc], 0
+        mov     word [flag_y], 40
+        mov     byte [mario_hidden], 0
+        mov     byte [win_phase], 0
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; reset score coins and lives
+NewGame:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     word [score_lo], 0
+        mov     word [score_hi], 0
+        mov     word [coins], 0
+        mov     word [lives], START_LIVES
+        call    ResetLevel
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
 ; the 300 second clock one unit per
 UpdateTimers:
         push    ax
@@ -3857,6 +4061,124 @@ UpdateTimers_invuln:
         dec     word [invuln]
 UpdateTimers_effects:
         call    UpdateEffects
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; death animation section 5 8 no collisions
+StateDying:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        inc     word [state_timer]
+        mov     ax, [vy]
+        add     ax, GRAVITY
+        cmp     ax, MAX_FALL
+        jle     StateDying_grav_ok
+        mov     ax, MAX_FALL
+StateDying_grav_ok:
+        mov     [vy], ax
+        mov     word [arg_temp], my
+        push    word [arg_temp]
+        mov     word [arg_temp], myf
+        push    word [arg_temp]
+        push    ax
+        call    MoveFixed
+        cmp     word [state_timer], 150
+        jae     StateDying_finish
+        cmp     word [state_timer], DYING_MIN
+        jb      StateDying_draw
+        mov     ax, [my]
+        sub     ax, [hero_h]
+        cmp     ax, SCREEN_H
+        jl      StateDying_draw
+StateDying_finish:
+        dec     word [lives]
+        cmp     word [lives], 0
+        je      StateDying_game_over
+        mov     ax, ST_LIFELOST
+        push    ax
+        call    SetState
+        jmp     StateDying_draw
+StateDying_game_over:
+        mov     ax, ST_GAMEOVER
+        push    ax
+        call    SetState
+StateDying_draw:
+        call    RenderGame
+        call    PresentFrame
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; slide down the pole walk
+StateWinSeq:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        inc     word [state_timer]
+        cmp     byte [win_phase], 0
+        jne     StateWinSeq_phase1
+        add     word [my], 2
+        cmp     word [flag_y], 128
+        jge     StateWinSeq_flag_done
+        add     word [flag_y], 2
+StateWinSeq_flag_done:
+        cmp     word [my], 144
+        jge     skip33
+        jmp     StateWinSeq_draw
+skip33:
+        mov     word [my], 144
+        mov     byte [win_phase], 1
+        mov     word [state_timer], 0
+        jmp     StateWinSeq_draw
+StateWinSeq_phase1:
+        cmp     word [my], START_FEET_Y
+        jge     StateWinSeq_walk
+        add     word [my], 4
+        cmp     word [my], START_FEET_Y
+        jle     StateWinSeq_walk
+        mov     word [my], START_FEET_Y
+StateWinSeq_walk:
+        cmp     word [mx], 936
+        jge     StateWinSeq_hide
+        inc     word [mx]
+        jmp     StateWinSeq_check_end
+StateWinSeq_hide:
+        mov     byte [mario_hidden], 1
+StateWinSeq_check_end:
+        cmp     word [state_timer], 30
+        jb      StateWinSeq_draw
+        mov     ax, [time_left]
+        mov     bx, 50
+        mul     bx
+        mov     [level_bonus], ax
+        push    ax
+        call    AddScore
+        mov     ax, ST_LEVELDONE
+        push    ax
+        call    SetState
+StateWinSeq_draw:
+        call    RenderGame
+        call    PresentFrame
         pop     bp
         pop     di
         pop     si
