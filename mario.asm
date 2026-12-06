@@ -3,6 +3,13 @@
 
         jmp     main
 
+; team details shown on the title screen
+; change the names and roll numbers below then build again
+; use capital letters digits and the dash only and keep each line short
+team_line1      db      "NAME ONE  25F-3041", 0
+team_line2      db      "NAME TWO  25F-3022", 0
+team_line3      db      "NAME THREE  25F-3034", 0
+
 ; named constants
 SCREEN_W        equ 320
 SCREEN_H        equ 200
@@ -384,6 +391,32 @@ WaitTick_ok:
         pop     bx
         pop     ax
         ret
+
+; switch the state machine restart the state
+SetState:
+        push    bp
+        mov     bp, sp
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        mov     al, [bp + 4]
+        mov     [state], al
+        mov     word [state_timer], 0
+        mov     di, key_edge
+        mov     cx, 64
+        xor     ax, ax
+        rep     stosw
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret     2
 
 ; was the key newly pressed since
 ConsumeKey:
@@ -4070,6 +4103,191 @@ UpdateTimers_effects:
         pop     ax
         ret
 
+; debugkeys listed in the readme
+DebugKeys:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     ax, SC_F1
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      DebugKeys_f2
+        mov     word [time_left], 5
+        mov     word [clock_acc], 0
+DebugKeys_f2:
+        mov     ax, SC_F2
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      DebugKeys_f3
+        mov     word [coins], 99
+DebugKeys_f3:
+        mov     ax, SC_F3
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      DebugKeys_f4
+        mov     ax, 1
+        push    ax
+        call    SetForm
+DebugKeys_f4:
+        mov     ax, SC_F4
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      DebugKeys_out
+        mov     word [mx], 760
+        mov     byte [mxf], 0
+        mov     word [my], START_FEET_Y
+        mov     byte [myf], 0
+        mov     word [vx], 0
+        mov     word [vy], 0
+        mov     word [camera], 600
+DebugKeys_out:
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; the frame order of section 5 13
+StatePlaying:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     ax, SC_ESC
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      StatePlaying_no_esc
+        mov     ax, ST_TITLE
+        push    ax
+        call    SetState
+        jmp     StatePlaying_out
+StatePlaying_no_esc:
+        mov     ax, SC_P
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      StatePlaying_running
+        mov     ax, ST_PAUSED
+        push    ax
+        call    SetState
+        jmp     StatePlaying_render
+StatePlaying_running:
+        call    DebugKeys
+        call    UpdateMario
+        call    UpdateEntities
+        call    ResolveEntities
+        cmp     byte [state], ST_PLAYING
+        jne     StatePlaying_render
+        call    UpdateTimers
+        call    CheckDeathAndFlag
+        cmp     byte [state], ST_PLAYING
+        jne     StatePlaying_render
+        call    UpdateCamera
+StatePlaying_render:
+        call    RenderGame
+        call    PresentFrame
+StatePlaying_out:
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; picture stays nothing updates clock frozen
+StatePaused:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     ax, SC_P
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      StatePaused_no_p
+        mov     ax, ST_PLAYING
+        push    ax
+        call    SetState
+        jmp     StatePaused_draw
+StatePaused_no_p:
+        mov     ax, SC_ESC
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      StatePaused_draw
+        mov     ax, ST_TITLE
+        push    ax
+        call    SetState
+        jmp     StatePaused_out
+StatePaused_draw:
+        call    RenderGame
+        cmp     byte [state], ST_PAUSED
+        jne     StatePaused_show
+        mov     ax, 92
+        push    ax
+        mov     ax, 78
+        push    ax
+        mov     ax, 136
+        push    ax
+        mov     ax, 44
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        call    FillRect
+        mov     ax, 94
+        push    ax
+        mov     ax, 80
+        push    ax
+        mov     ax, 132
+        push    ax
+        mov     ax, 40
+        push    ax
+        mov     ax, C_BLACK
+        push    ax
+        call    FillRect
+        mov     ax, 106
+        push    ax
+        mov     ax, 92
+        push    ax
+        mov     ax, str_paused
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 3
+        push    ax
+        call    DrawText
+StatePaused_show:
+        call    PresentFrame
+StatePaused_out:
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
 ; death animation section 5 8 no collisions
 StateDying:
         push    ax
@@ -4115,6 +4333,84 @@ StateDying_game_over:
         call    SetState
 StateDying_draw:
         call    RenderGame
+        call    PresentFrame
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; world 1 1 x lives for about
+StateLifeLost:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        inc     word [state_timer]
+        cmp     word [state_timer], LIFELOST_FRAMES
+        jb      StateLifeLost_draw
+        call    ResetLevel
+        mov     ax, ST_PLAYING
+        push    ax
+        call    SetState
+        call    RenderGame
+        jmp     StateLifeLost_show
+StateLifeLost_draw:
+        mov     ax, C_BLACK
+        push    ax
+        call    ClearFrame
+        mov     ax, 106
+        push    ax
+        mov     ax, 64
+        push    ax
+        mov     ax, str_world_big
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawText
+        mov     ax, 126
+        push    ax
+        mov     ax, 96
+        push    ax
+        mov     ax, spr_mario_stand
+        push    ax
+        mov     ax, 0
+        push    ax
+        call    DrawSprite
+        mov     ax, 152
+        push    ax
+        mov     ax, 100
+        push    ax
+        mov     ax, str_x
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawText
+        mov     ax, 170
+        push    ax
+        mov     ax, 100
+        push    ax
+        mov     ax, 0
+        push    ax
+        push    word [lives]
+        mov     ax, 2
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawNumber
+StateLifeLost_show:
         call    PresentFrame
         pop     bp
         pop     di
@@ -4179,6 +4475,623 @@ StateWinSeq_check_end:
 StateWinSeq_draw:
         call    RenderGame
         call    PresentFrame
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; level complete screen enter title
+StateLevelDone:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     ax, SC_ENTER
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      StateLevelDone_draw
+        mov     ax, ST_TITLE
+        push    ax
+        call    SetState
+        jmp     StateLevelDone_out
+StateLevelDone_draw:
+        mov     ax, C_BLACK
+        push    ax
+        call    ClearFrame
+        mov     ax, 24
+        push    ax
+        mov     ax, 20
+        push    ax
+        mov     ax, 272
+        push    ax
+        mov     ax, 160
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        call    FillRect
+        mov     ax, 26
+        push    ax
+        mov     ax, 22
+        push    ax
+        mov     ax, 268
+        push    ax
+        mov     ax, 156
+        push    ax
+        mov     ax, C_BLUE
+        push    ax
+        call    FillRect
+        mov     ax, 43
+        push    ax
+        mov     ax, 34
+        push    ax
+        mov     ax, str_clear
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 3
+        push    ax
+        call    DrawText
+        mov     ax, 60
+        push    ax
+        mov     ax, 78
+        push    ax
+        mov     ax, str_score
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawText
+        mov     ax, 156
+        push    ax
+        mov     ax, 78
+        push    ax
+        push    word [score_hi]
+        push    word [score_lo]
+        mov     ax, 6
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawNumber
+        mov     ax, 60
+        push    ax
+        mov     ax, 98
+        push    ax
+        mov     ax, str_coins
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawText
+        mov     ax, 156
+        push    ax
+        mov     ax, 98
+        push    ax
+        push    word [zero_word]
+        push    word [coins]
+        mov     ax, 2
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawNumber
+        mov     ax, 60
+        push    ax
+        mov     ax, 118
+        push    ax
+        mov     ax, str_timeleft
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawText
+        mov     ax, 192
+        push    ax
+        mov     ax, 118
+        push    ax
+        push    word [zero_word]
+        push    word [time_left]
+        mov     ax, 3
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawNumber
+        mov     ax, 60
+        push    ax
+        mov     ax, 138
+        push    ax
+        mov     ax, str_bonus
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawText
+        mov     ax, 156
+        push    ax
+        mov     ax, 138
+        push    ax
+        push    word [zero_word]
+        push    word [level_bonus]
+        mov     ax, 5
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawNumber
+        mov     ax, 90
+        push    ax
+        mov     ax, 158
+        push    ax
+        mov     ax, str_enter
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawText
+        call    PresentFrame
+StateLevelDone_out:
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; final score enter title
+StateGameOver:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     ax, SC_ENTER
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      StateGameOver_draw
+        mov     ax, ST_TITLE
+        push    ax
+        call    SetState
+        jmp     StateGameOver_out
+StateGameOver_draw:
+        mov     ax, C_BLACK
+        push    ax
+        call    ClearFrame
+        mov     ax, 16
+        push    ax
+        mov     ax, 24
+        push    ax
+        mov     ax, 288
+        push    ax
+        mov     ax, 152
+        push    ax
+        mov     ax, C_RED
+        push    ax
+        call    FillRect
+        mov     ax, 18
+        push    ax
+        mov     ax, 26
+        push    ax
+        mov     ax, 284
+        push    ax
+        mov     ax, 148
+        push    ax
+        mov     ax, C_BLACK
+        push    ax
+        call    FillRect
+        mov     ax, 52
+        push    ax
+        mov     ax, 46
+        push    ax
+        mov     ax, str_gameover
+        push    ax
+        mov     ax, C_RED
+        push    ax
+        mov     ax, 4
+        push    ax
+        call    DrawText
+        mov     ax, 94
+        push    ax
+        mov     ax, 100
+        push    ax
+        mov     ax, str_finalscore
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawText
+        mov     ax, 106
+        push    ax
+        mov     ax, 122
+        push    ax
+        push    word [score_hi]
+        push    word [score_lo]
+        mov     ax, 6
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 3
+        push    ax
+        call    DrawNumber
+        mov     ax, 94
+        push    ax
+        mov     ax, 156
+        push    ax
+        mov     ax, str_enter
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawText
+        call    PresentFrame
+StateGameOver_out:
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; start game exit menu up down enter
+StateTitle:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     ax, SC_UP
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      StateTitle_no_up
+        mov     byte [menu_sel], 0
+StateTitle_no_up:
+        mov     ax, SC_DOWN
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      StateTitle_no_down
+        mov     byte [menu_sel], 1
+StateTitle_no_down:
+        mov     ax, SC_ENTER
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      StateTitle_no_enter
+        cmp     byte [menu_sel], 0
+        jne     StateTitle_exit
+        call    NewGame
+        mov     ax, ST_PLAYING
+        push    ax
+        call    SetState
+        jmp     StateTitle_out
+StateTitle_exit:
+        mov     ax, ST_EXIT
+        push    ax
+        call    SetState
+        jmp     StateTitle_out
+StateTitle_no_enter:
+        mov     ax, SC_ESC
+        push    ax
+        call    ConsumeKey
+        test    ax, ax
+        jz      StateTitle_draw
+        mov     ax, ST_EXIT
+        push    ax
+        call    SetState
+        jmp     StateTitle_out
+StateTitle_draw:
+        call    DrawTitleScreen
+        call    PresentFrame
+StateTitle_out:
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; drawtitlescreen
+DrawTitleScreen:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     ax, C_SKY
+        push    ax
+        call    ClearFrame
+        mov     ax, 0
+        push    ax
+        mov     ax, 176
+        push    ax
+        mov     ax, SCREEN_W
+        push    ax
+        mov     ax, 24
+        push    ax
+        mov     ax, C_BROWN
+        push    ax
+        call    FillRect
+        mov     ax, 0
+        push    ax
+        mov     ax, 172
+        push    ax
+        mov     ax, SCREEN_W
+        push    ax
+        mov     ax, 6
+        push    ax
+        mov     ax, C_GREEN
+        push    ax
+        call    FillRect
+        mov     ax, 0
+        push    ax
+        mov     ax, 178
+        push    ax
+        mov     ax, SCREEN_W
+        push    ax
+        mov     ax, 1
+        push    ax
+        mov     ax, C_DKBROWN
+        push    ax
+        call    FillRect
+        mov     ax, 30
+        push    ax
+        mov     ax, 40
+        push    ax
+        mov     ax, 32
+        push    ax
+        mov     ax, 10
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        call    FillRect
+        mov     ax, 36
+        push    ax
+        mov     ax, 34
+        push    ax
+        mov     ax, 18
+        push    ax
+        mov     ax, 8
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        call    FillRect
+        mov     ax, 250
+        push    ax
+        mov     ax, 56
+        push    ax
+        mov     ax, 32
+        push    ax
+        mov     ax, 10
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        call    FillRect
+        mov     ax, 256
+        push    ax
+        mov     ax, 50
+        push    ax
+        mov     ax, 18
+        push    ax
+        mov     ax, 8
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        call    FillRect
+        mov     ax, 45
+        push    ax
+        mov     ax, 20
+        push    ax
+        mov     ax, str_super_mario
+        push    ax
+        mov     ax, C_BLACK
+        push    ax
+        mov     ax, 3
+        push    ax
+        call    DrawText
+        mov     ax, 43
+        push    ax
+        mov     ax, 18
+        push    ax
+        mov     ax, str_super_mario
+        push    ax
+        mov     ax, C_RED
+        push    ax
+        mov     ax, 3
+        push    ax
+        call    DrawText
+        mov     ax, 90
+        push    ax
+        mov     ax, 50
+        push    ax
+        mov     ax, str_engine
+        push    ax
+        mov     ax, C_BLACK
+        push    ax
+        mov     ax, 4
+        push    ax
+        call    DrawText
+        mov     ax, 88
+        push    ax
+        mov     ax, 48
+        push    ax
+        mov     ax, str_engine
+        push    ax
+        mov     ax, C_YELLOW
+        push    ax
+        mov     ax, 4
+        push    ax
+        call    DrawText
+        mov     ax, 102
+        push    ax
+        mov     ax, 98
+        push    ax
+        mov     ax, str_start
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawText
+        mov     ax, 138
+        push    ax
+        mov     ax, 120
+        push    ax
+        mov     ax, str_exit
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 2
+        push    ax
+        call    DrawText
+        mov     ax, 100
+        mov     bx, 98
+        cmp     byte [menu_sel], 0
+        je      DrawTitleScreen_marker
+        mov     ax, 136
+        mov     bx, 120
+DrawTitleScreen_marker:
+        sub     ax, 16
+        push    ax
+        push    bx
+        mov     ax, 8
+        push    ax
+        mov     ax, 10
+        push    ax
+        mov     ax, C_RED
+        push    ax
+        call    FillRect
+        mov     ax, 40
+        push    ax
+        mov     ax, 156
+        push    ax
+        mov     ax, spr_mario_stand
+        push    ax
+        mov     ax, 0
+        push    ax
+        call    DrawSprite
+        mov     ax, 262
+        push    ax
+        mov     ax, 156
+        push    ax
+        mov     ax, spr_goomba
+        push    ax
+        mov     ax, 0
+        push    ax
+        call    DrawSprite
+        mov     ax, 76
+        push    ax
+        mov     ax, 144
+        push    ax
+        mov     ax, team_line1
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawText
+        mov     ax, 76
+        push    ax
+        mov     ax, 153
+        push    ax
+        mov     ax, team_line2
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawText
+        mov     ax, 76
+        push    ax
+        mov     ax, 162
+        push    ax
+        mov     ax, team_line3
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawText
+        mov     ax, 31
+        push    ax
+        mov     ax, 186
+        push    ax
+        mov     ax, str_help
+        push    ax
+        mov     ax, C_WHITE
+        push    ax
+        mov     ax, 1
+        push    ax
+        call    DrawText
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        ret
+
+; clear the frame buffer and draw background
+RenderGame:
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     ax, C_SKY
+        push    ax
+        call    ClearFrame
+        mov     ax, 0
+        push    ax
+        mov     ax, MAP_BOTTOM
+        push    ax
+        mov     ax, SCREEN_W
+        push    ax
+        mov     ax, 8
+        push    ax
+        mov     ax, C_BLACK
+        push    ax
+        call    FillRect
+        call    DrawBackground
+        call    DrawMap
+        call    DrawEntities
+        call    DrawMario
+        call    DrawHUD
         pop     bp
         pop     di
         pop     si
@@ -4470,6 +5383,20 @@ str_time        db      "TIME", 0
 str_lives       db      "LIVES", 0
 str_health      db      "HEALTH", 0
 str_x           db      "X", 0
+str_paused      db      "PAUSED", 0
+str_world_big   db      "WORLD 1-1", 0
+str_clear       db      "COURSE CLEAR!", 0
+str_timeleft    db      "TIME LEFT", 0
+str_bonus       db      "BONUS", 0
+str_enter       db      "PRESS ENTER", 0
+str_gameover    db      "GAME OVER", 0
+str_finalscore  db      "FINAL SCORE", 0
+str_super_mario db      "SUPER PLUMBER", 0
+str_engine      db      "ENGINE", 0
+str_start       db      "START GAME", 0
+str_exit        db      "EXIT", 0
+str_help        db      "ARROWS MOVE  SPACE JUMP  SHIFT RUN  P PAUSE", 0
+
 font_data:
         db 0Eh,11h,13h,15h,19h,11h,0Eh
         db 04h,0Ch,04h,04h,04h,04h,0Eh
